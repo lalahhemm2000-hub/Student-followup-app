@@ -229,14 +229,14 @@ function autoSnap(){const a=snaps(),t=new Date().toISOString().slice(0,10);if(!a
 function useSnap(at){const x=snaps().find(a=>a.at==at);if(!x)return;snap("قبل الاسترجاع");S=mig(JSON.parse(x.d));save();go("st");toast("تم الاسترجاع من النسخة")}
 function stPage(){const sn=snaps().reverse();return `<h2>الطالبات والحفظ والنسخ</h2><p class="sub">الدرجات تنحفظ تلقائياً على هذا الجهاز والمتصفح. خذي نسخة احتياطية قبل تغيير الجهاز أو المتصفح. الاستيراد يتعرف تلقائياً على النسخة القديمة ويحوّل درجاتها إلى صفحات الدرجات والنتائج هنا.</p>
 <details><summary>مزامنة مشفّرة بين الموبايلات (GitHub)</summary><div style="padding:0 12px 10px">
-<p class="sub">تُحفظ نسخة مشفّرة داخل المستودع الخاص المرتبط بحسابچ، وليس في المستودع العام. أدخلي رمز GitHub وكلمة تشفير واحدة نفسها على كل جهاز، ثم اضغطي مزامنة. لا تُرسَل البيانات بصيغتها المقروءة إلى GitHub.</p>
-<label class="fld">رمز GitHub Fine-grained token
+<p class="sub">تُحفظ النسخة المشفّرة داخل مستودع GitHub خاص مستقل مخصص للخزنة. أنشئي مستودعاً خاصاً باسم student-followup-vault، وفعّلي README حتى يكون فرع main موجوداً. لا تستخدمي مستودع التطبيق العام أو المستودع الذي يحتوي ملفاتك وبياناتك الأصلية.</p><p class="sub">أدخلي رمزاً محدوداً بهذا المستودع فقط وكلمة تشفير قوية نفسها على كل جهاز. تُشفّر البيانات قبل رفعها، والمزامنة تحتاج اتصالاً بالإنترنت.</p>
+<label class="fld">رمز GitHub Fine-grained token (خاص بمستودع الخزنة فقط)
 <input id="sfSyncToken" type="password" autocomplete="off" placeholder="github_pat_..." oninput="setSyncToken(this.value)"></label>
 <label class="fld">كلمة تشفير النسخة (12 حرفاً على الأقل)
 <input id="sfSyncPassword" type="password" autocomplete="new-password" placeholder="كلمة سر مشتركة بين أجهزتچ" oninput="setSyncPassword(this.value)"></label>
 <div class="add"><button onclick="syncNow()">مزامنة الآن</button></div>
-<p class="sub" id="sfSyncStatus" role="status">المزامنة لم تُنفّذ بعد. الرمز وكلمة التشفير لا يُحفظان في التطبيق.</p>
-<p class="sub">صلاحية الرمز المطلوبة: Contents قراءة وكتابة للمستودع الخاص فقط. عند إغلاق التطبيق ستحتاجين إدخال الرمز مجدداً. لا تشاركي الرمز مع أي شخص.</p>
+<p class="sub" id="sfSyncStatus" role="status">المزامنة لم تُنفّذ بعد. لا تدخلي الرمز قبل إنشاء المستودع الخاص المستقل.</p>
+<p class="sub">الصلاحيات المطلوبة: Contents = Read and write، وMetadata = Read-only (تُضاف تلقائياً). عند إغلاق التطبيق ستحتاجين إدخال الرمز مجدداً. لا تشاركي الرمز أو كلمة التشفير.</p><p class="sub" style="color:var(--no)">تنبيه أمني: الرمز يبقى في ذاكرة صفحة التطبيق ولا يُحفظ محلياً، لكنه يظل متاحاً لبرمجية الصفحة أثناء تشغيلها. لذلك يجب أن يكون محدوداً بمستودع الخزنة الذي لا يحتوي إلا النسخة المشفّرة. أي اختراق لصفحة التطبيق قد يعرّض الرمز أو كلمة التشفير للخطر؛ هذا الحل لا يعادل خادماً وسيطاً آمناً بالكامل.</p>
 </div></details>
 <details><summary>بيانات الاستمارات الرسمية (للطباعة)</summary><div style="padding:0 12px 10px">${[["school","المدرسة"],["teacher","اسم المدرس"],["subject","المادة"],["cls","الصف والشعبة"],["year","السنة الدراسية"]].map(([k,l])=>`<label class="fld">${l}<input value="${esc(S.info[k])}" onchange="S.info['${k}']=this.value;save()"></label>`).join("")}</div></details>
 <details open><summary>أسماء الطالبات (${S.st.length})</summary><div style="padding:0 12px 10px"><p class="sub">تعديل الاسم يبقى بمكانه وتبقى درجاته. الحذف ينقل الطالبة مع درجاتها للمحذوفات وتكدرين ترجعينها.</p>${S.st.map((n,i)=>`<div class="add" style="margin:3px 0"><span style="width:26px;flex:none">${i+1}</span><input value="${esc(n)}" onchange="renSt(${i},this.value)"><button class="btn3" onclick="delSt(${i})">حذف</button></div>`).join("")}<div class="add"><input id="newst" placeholder="اسم طالبة جديدة"><button onclick="addSt()">+ إضافة</button></div></div></details>
@@ -245,7 +245,7 @@ function stPage(){const sn=snaps().reverse();return `<h2>الطالبات وال
 let ts,PD=[];
 function setSv(x){const e=$("#sv");if(e)e.textContent={ok:"✓ محفوظ على هذا الجهاز",sync:"جارٍ الحفظ…",local:"الحفظ محلي على هذا الجهاز",err:"تعذر الحفظ؛ نزّلي نسخة احتياطية"}[x]||""}
 
-const SF_SYNC_OWNER="lalahhemm2000-hub",SF_SYNC_REPO="-student-followup-",SF_SYNC_PATH="student-data/records.enc.json";
+const SF_SYNC_OWNER="lalahhemm2000-hub",SF_SYNC_REPO="student-followup-vault",SF_SYNC_PATH="student-data/records.enc.json";
 let sfSyncBusy=false;
 function setSyncToken(v){window.__sfSyncToken=String(v||"").trim()}
 function setSyncPassword(v){window.__sfSyncPassword=String(v||"")}
