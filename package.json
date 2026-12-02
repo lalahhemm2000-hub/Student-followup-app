@@ -1,6 +1,6 @@
 {
   "name": "student-followup-android-wrapper",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Android shell for the GitHub Pages student follow-up app",
   "dependencies": {
