@@ -43,9 +43,10 @@ jobs:
           if (dailyHtml.includes('أزهار ظاهر مطشر') || dailyHtml.includes('أسماء ناجح مزهر')) throw new Error('Private student names found in public gradebook.');
           if (dailyHtml.includes('claude.use(')) throw new Error('External Claude storage dependency remains in gradebook.');
           if (dailyHtml.includes('fonts.googleapis.com')) throw new Error('Detailed gradebook still requests an external font.');
-          const dailyScripts = [...dailyHtml.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
-          if (dailyScripts.length !== 1) throw new Error('Expected one standalone gradebook script.');
-          fs.writeFileSync('/tmp/daily-app.js', dailyScripts[0][1]);
+          const dailyStart = dailyHtml.indexOf('<script>');
+          const dailyEnd = dailyHtml.lastIndexOf('</script>');
+          if (dailyStart < 0 || dailyEnd <= dailyStart) throw new Error('Standalone gradebook script missing.');
+          fs.writeFileSync('/tmp/daily-app.js', dailyHtml.slice(dailyStart + 8, dailyEnd));
           const manifest = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
           if (manifest.display !== 'standalone') throw new Error('PWA display mode must be standalone.');
           if (!html.includes('navigator.serviceWorker.register("./sw.js"')) throw new Error('Service worker registration missing.');
