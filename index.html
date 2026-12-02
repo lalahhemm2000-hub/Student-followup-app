@@ -565,8 +565,8 @@ window.addEventListener("offline",updateOfflineNote);
 updateOfflineNote();
 if("serviceWorker" in navigator && location.protocol==="https:"){
  window.addEventListener("load",()=>{
-  navigator.serviceWorker.register("./sw.js")
-   .then(()=>{const n=document.getElementById("offlineNote");if(n&&!navigator.onLine)n.textContent="أنتِ دون اتصال. يمكنك متابعة العمل على البيانات المحفوظة بهذا الجهاز."})
+  navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"})
+   .then(reg=>{reg.update().catch(()=>{});const n=document.getElementById("offlineNote");if(n&&!navigator.onLine)n.textContent="أنتِ دون اتصال. يمكنك متابعة العمل على البيانات المحفوظة بهذا الجهاز."})
    .catch(()=>{});
  });
 }
