@@ -359,8 +359,9 @@ function stPage(){const sn=snaps().reverse();return `<h2>الطالبات وال
 <input id="sfSyncToken" type="password" autocomplete="off" placeholder="github_pat_..." oninput="setSyncToken(this.value)"></label>
 <label class="fld">كلمة تشفير النسخة (12 حرفاً على الأقل)
 <input id="sfSyncPassword" type="password" autocomplete="new-password" placeholder="كلمة سر مشتركة بين أجهزتچ" oninput="setSyncPassword(this.value)"></label>
-<div class="add"><button onclick="syncNow()">مزامنة الآن</button></div>
+<div class="add"><button class="btn2" onclick="inspectRemoteBackup()">فحص النسخة المحفوظة فقط</button><button onclick="syncNow()">مزامنة الآن</button></div>
 <p class="sub" id="sfSyncStatus" role="status">المزامنة لم تُنفّذ بعد. لا تدخلي الرمز قبل إنشاء المستودع الخاص المستقل.</p>
+<p class="sub" id="sfSyncInspection" role="status" style="white-space:pre-line"></p>
 <p class="sub">الصلاحيات المطلوبة: Contents = Read and write، وMetadata = Read-only (تُضاف تلقائياً). عند إغلاق التطبيق ستحتاجين إدخال الرمز مجدداً. لا تشاركي الرمز أو كلمة التشفير.</p><p class="sub" style="color:var(--no)">تنبيه أمني: الرمز يبقى في ذاكرة صفحة التطبيق ولا يُحفظ محلياً، لكنه يظل متاحاً لبرمجية الصفحة أثناء تشغيلها. لذلك يجب أن يكون محدوداً بمستودع الخزنة الذي لا يحتوي إلا النسخة المشفّرة. أي اختراق لصفحة التطبيق قد يعرّض الرمز أو كلمة التشفير للخطر؛ هذا الحل لا يعادل خادماً وسيطاً آمناً بالكامل.</p>
 </div></details>
 <details><summary>بيانات الاستمارات الرسمية (للطباعة)</summary><div style="padding:0 12px 10px">${[["school","المدرسة"],["teacher","اسم المدرس"],["subject","المادة"],["cls","الصف والشعبة"],["year","السنة الدراسية"]].map(([k,l])=>`<label class="fld">${l}<input value="${esc(S.info[k])}" onchange="S.info['${k}']=this.value;save()"></label>`).join("")}</div></details>
@@ -420,6 +421,54 @@ async function sfWriteEncrypted(url,token,payload,sha){
  let j={};try{j=await r.json()}catch(e){}
  if(!r.ok)throw new Error(r.status===409||r.status===422?"تغيّرت النسخة على GitHub أثناء المزامنة. لم أستبدلها؛ اضغطي مزامنة مرة أخرى.":(j.message||"تعذرت كتابة النسخة على GitHub ("+r.status+")"));
  return j;
+}
+async function inspectRemoteBackup(){
+ if(sfSyncBusy)return;
+ const token=window.__sfSyncToken||"",password=window.__sfSyncPassword||"";
+ const out=document.getElementById("sfSyncInspection");
+ if(!token||!password){toast("أدخلي رمز GitHub وكلمة التشفير أولاً");return}
+ if(password.length<12){toast("كلمة التشفير يجب أن تكون 12 حرفاً على الأقل");return}
+ if(!navigator.onLine){toast("فحص النسخة يحتاج اتصالاً بالإنترنت");return}
+ if(!window.crypto||!crypto.subtle){toast("التشفير الآمن غير متاح في هذا المتصفح");return}
+ sfSyncBusy=true;
+ if(out)out.textContent="جارٍ فحص النسخة المشفّرة للقراءة فقط… لن يتم رفع أو استبدال أي بيانات.";
+ try{
+  const base="https://api.github.com/repos/"+SF_SYNC_OWNER+"/"+SF_SYNC_REPO;
+  const fileUrl=base+"/contents/"+SF_SYNC_PATH.split("/").map(encodeURIComponent).join("/");
+  const meta=await sfReadJson(base,token);
+  if(!meta.r.ok)throw new Error(meta.r.status===401||meta.r.status===403?"رمز GitHub غير صحيح أو لا يملك صلاحية القراءة.":"تعذر الوصول إلى مستودع الخزنة.");
+  if(meta.j.private!==true)throw new Error("توقف الفحص لأن مستودع البيانات ليس خاصاً.");
+  const remoteFile=await sfReadJson(fileUrl,token);
+  if(remoteFile.r.status===404)throw new Error("لا توجد نسخة محفوظة في مستودع الخزنة.");
+  if(!remoteFile.r.ok)throw new Error("تعذرت قراءة النسخة من GitHub ("+remoteFile.r.status+").");
+  if(remoteFile.j.encoding!=="base64"||!remoteFile.j.content)throw new Error("محتوى النسخة غير مكتمل أو بصيغة غير متوقعة.");
+  const payload=JSON.parse(new TextDecoder().decode(sfFromB64(remoteFile.j.content)));
+  const bundle=await sfDecryptBundle(payload,password);
+  const state=bundle.state;
+  const lectures=(state.sh||[]).filter(x=>x&&x.kind==="daily");
+  const practical=lectures.filter(x=>(x.mode||"both")==="practical").length;
+  const theory=lectures.filter(x=>(x.mode||"both")==="theory").length;
+  const both=lectures.filter(x=>(x.mode||"both")==="both").length;
+  const savedAt=Number(state.savedAt)||Number(payload.updatedAt)||0;
+  const lectureNames=lectures.slice(0,10).map((x,i)=>(i+1)+". "+(x.title||"محاضرة بدون عنوان")+(x.date?" · "+x.date:"")).join("\n");
+  const lines=[
+   "✓ تم فحص النسخة دون تعديلها.",
+   "تاريخ حفظها: "+(savedAt?new Date(savedAt).toLocaleString("ar-IQ"):"غير مسجل"),
+   "عدد الطالبات: "+((state.st||[]).length),
+   "عدد المحاضرات: "+lectures.length,
+   "عملية: "+practical+" | نظرية: "+theory+" | مشتركة: "+both,
+   "النسخ الداخلية المحفوظة معها: "+((bundle.snapshots||[]).length)
+  ];
+  if(lectureNames)lines.push("عناوين المحاضرات الأولى:\n"+lectureNames);
+  lines.push("لم يتم تنزيل البيانات إلى هذا الجهاز أو استبدالها.");
+  if(out)out.textContent=lines.join("\n");
+  sfSyncStatus("اكتمل فحص النسخة للقراءة فقط. لم تتم أي كتابة على GitHub.");
+ }catch(e){
+  const msg=e&&e.message?e.message:"حدث خطأ أثناء فحص النسخة";
+  if(out)out.textContent="تعذر فحص النسخة: "+msg;
+  sfSyncStatus("تعذر فحص النسخة: "+msg);
+  toast("تعذر فحص النسخة: "+msg);
+ }finally{sfSyncBusy=false}
 }
 async function syncNow(){
  if(sfSyncBusy)return;
