@@ -161,7 +161,7 @@ return{daily,work,oral,practical,final,affiliateFinal}}
 function pdfResultInput(i,k,v,max){const shown=v==null?"":v;return `<input type="number" inputmode="numeric" min="0" max="${max}" step="1" value="${shown}" data-pdf-row="${i}" data-pdf-field="${k}" aria-label="${k}">`}
 function pdfResultsSection(){
 const rows=S.pdfResults||[],max={absence:10,participation:8,dailyExamTotal:28,exerciseTotal:360,oralRaw:40,theory:40,affiliateOral:50,affiliateTheory:50};
-let h=`<div class="lec" style="margin-top:16px"><h3>كشف الدرجات المرفق — المرحلة الثالثة</h3><p class="sub">النسخة العامة خالية من بيانات الطالبات والدرجات. أضيفي بياناتك في نسخة خاصة وآمنة؛ هذه الصفحة لا تحتوي سجلات فعلية.</p><div class="wrap"><table><thead><tr><th>ت</th><th>اسم الطالبة</th><th>الغيابات /10</th><th>المشاركات /8</th><th>مجموع الامتحانات اليومية /28</th><th>التقييم اليومي /20</th><th>مجموع التمارين /360</th><th>بطاقة العمل /20</th><th>الشفوي الخام /40</th><th>الشفوي /20</th><th>العملي /40</th><th>النظري /40</th><th>النتيجة /100</th><th>شفوي المنتسبة /50</th><th>نظري المنتسبة /50</th><th>نتيجة المنتسبة /100</th></tr></thead><tbody>`;
+let h=`<div class="lec" style="margin-top:16px"><h3>كشف الدرجات المرفق — المرحلة الثالثة</h3><p class="sub">تعرض هذه الصفحة بيانات هذا الجهاز أو النسخة التي استُعيدت من الخزنة الخاصة؛ لا تُضمّن الأسماء والدرجات الأصلية في ملفات الموقع العامة.</p><div class="wrap"><table><thead><tr><th>ت</th><th>اسم الطالبة</th><th>الغيابات /10</th><th>المشاركات /8</th><th>مجموع الامتحانات اليومية /28</th><th>التقييم اليومي /20</th><th>مجموع التمارين /360</th><th>بطاقة العمل /20</th><th>الشفوي الخام /40</th><th>الشفوي /20</th><th>العملي /40</th><th>النظري /40</th><th>النتيجة /100</th><th>شفوي المنتسبة /50</th><th>نظري المنتسبة /50</th><th>نتيجة المنتسبة /100</th></tr></thead><tbody>`;
 rows.forEach((r,i)=>{const c=pdfResultCalc(r);h+=`<tr><td>${i+1}</td><td class="nm">${esc(r.name)}</td><td>${pdfResultInput(i,"absence",r.absence,max.absence)}</td><td>${pdfResultInput(i,"participation",r.participation,max.participation)}</td><td>${pdfResultInput(i,"dailyExamTotal",r.dailyExamTotal,max.dailyExamTotal)}</td><td data-pdf-calc="daily">${c.daily??""}</td><td>${pdfResultInput(i,"exerciseTotal",r.exerciseTotal,max.exerciseTotal)}</td><td data-pdf-calc="work">${c.work??""}</td><td>${pdfResultInput(i,"oralRaw",r.oralRaw,max.oralRaw)}</td><td data-pdf-calc="oral">${c.oral??""}</td><td data-pdf-calc="practical">${c.practical??""}</td><td>${pdfResultInput(i,"theory",r.theory,max.theory)}</td><td data-pdf-calc="final" class="tot">${c.final??""}</td><td>${pdfResultInput(i,"affiliateOral",r.affiliateOral,max.affiliateOral)}</td><td>${pdfResultInput(i,"affiliateTheory",r.affiliateTheory,max.affiliateTheory)}</td><td data-pdf-calc="affiliateFinal" class="tot">${c.affiliateFinal??""}</td></tr>`});
 h+=`</tbody></table></div><p class="sub">طريقة الاحتساب حسب أسفل الكشف: اليومي = 12×(10−الغيابات)/10 + 4×المشاركات/8 + 4×مجموع الامتحانات/28؛ بطاقة العمل = مجموع التمارين/360×20؛ الشفوي = الخام/40×20؛ العملي = بطاقة العمل + الشفوي؛ النتيجة = اليومي + العملي + النظري. نتيجة المنتسبة = الشفوي + النظري. تُقرّب النتائج إلى أقرب عدد صحيح.</p></div>`;
 return h}
@@ -223,11 +223,51 @@ function delLab(id){if(pd!=id){pd=id;return toast("اضغطي حذف مرة ثا
 function untrash(id){const t=S.trash.find(x=>x.id==id);if(!t)return;if(t.type=="sh"){if(!S.sh.some(s=>s.id==t.obj.id))S.sh.push(t.obj)}else if(t.type=="st")restoreSt(t.obj);else S[t.k].push(t.obj);S.trash=S.trash.filter(x=>x.id!=id);PD.push("t_"+id);save();render();toast("تم الاسترجاع")}
 function renSt(i,v){v=v.trim();if(!v)return render();const o=S.st[i];S.st[i]=v;S.lab.forEach(e=>{if(e.nm==o)e.nm=v});["par","weak"].forEach(k=>S[k].forEach(r=>{if(r.nm==o)r.nm=v}));save();toast("تم تعديل الاسم")}
 function addSt(){const v=$("#newst").value.trim();if(!v)return toast("اكتبي الاسم");S.st.push(v);save();render()}
+async function importOriginalRosterFile(file){
+ if(!file)return;
+ if(RO){toast("اخرجي من وضع الأرشيف أولاً");return}
+ if(file.size>2000000){toast("الملف أكبر من الحجم المتوقع؛ اختاري index.html الأصلي فقط");return}
+ try{
+  const source=await file.text();
+  const nm=source.match(/const\s+NAMES\s*=\s*("(?:\\.|[^"\\])*")\s*\.split\(\s*","\s*\)\s*;/);
+  const pm=source.match(/const\s+PDF_RESULT_SEED\s*=\s*(\[[\s\S]*?\])\s*;/);
+  if(!nm||!pm)throw new Error("لم أجد بيانات الأسماء وكشف الدرجات. اختاري index.html من المستودع الخاص الأصلي.");
+  const names=JSON.parse(nm[1]).split(",");
+  const rows=JSON.parse(pm[1]);
+  if(names.length!==33||new Set(names).size!==33||rows.length!==33||!rows.every((r,i)=>Array.isArray(r)&&r.length===9&&r[0]===names[i]))throw new Error("الملف لا يحتوي قائمة أصلية مكتملة ومتطابقة من 33 طالبة.");
+  if(!Array.isArray(S.st)||S.st.length!==33)throw new Error("عدد الطالبات في التطبيق ليس 33؛ أوقفت الاستيراد حتى لا تختلط الدرجات.");
+  if(!confirm("تم التحقق من 33 اسماً و33 سجل درجات. سيُستبدل كشف الدرجات المرفق وتُحدّث أسماء الطالبات بحسب ترتيبهن، مع الإبقاء على درجات التمارين والتقييمات الحالية في صفوفها. متابعة؟"))return;
+  const next=JSON.parse(JSON.stringify(S));
+  const nameMap=new Map(next.st.map((name,i)=>[name,names[i]]));
+  next.st=names.slice();
+  next.pdfResults=rows.map(r=>({name:r[0],absence:r[1],participation:r[2],dailyExamTotal:r[3],exerciseTotal:r[4],oralRaw:r[5],theory:r[6],affiliateOral:r[7],affiliateTheory:r[8]}));
+  ["par","weak"].forEach(k=>(next[k]||[]).forEach(x=>{if(nameMap.has(x.nm))x.nm=nameMap.get(x.nm)}));
+  (next.lab||[]).forEach(x=>{if(nameMap.has(x.nm))x.nm=nameMap.get(x.nm)});
+  next.savedAt=Date.now();
+  const migrated=mig(next);
+  const backupList=snaps();
+  backupList.push({at:Date.now(),label:"قبل استيراد الأسماء وكشف الدرجات الأصلي",d:JSON.stringify(S)});
+  while(backupList.length>8)backupList.shift();
+  localStorage.setItem("mdt2_snaps",JSON.stringify(backupList));
+  localStorage.setItem("mdt2",JSON.stringify(migrated));
+  S=migrated;
+  render();
+  toast("تم استيراد الأسماء وكشف الدرجات وحفظ نسخة احتياطية ✓");
+ }catch(e){
+  toast("لم يكتمل الاستيراد: "+(e&&e.message?e.message:"خطأ في قراءة الملف"));
+ }
+}
+
 function snaps(){try{return JSON.parse(localStorage.getItem("mdt2_snaps"))||[]}catch(e){return[]}}
 function snap(label){if(RO)return;try{const a=snaps();a.push({at:Date.now(),label,d:JSON.stringify(S)});while(a.length>8)a.shift();localStorage.setItem("mdt2_snaps",JSON.stringify(a))}catch(e){}}
 function autoSnap(){const a=snaps(),t=new Date().toISOString().slice(0,10);if(!a.length||new Date(a[a.length-1].at).toISOString().slice(0,10)!=t)snap("تلقائية يومية")}
 function useSnap(at){const x=snaps().find(a=>a.at==at);if(!x)return;snap("قبل الاسترجاع");S=mig(JSON.parse(x.d));save();go("st");toast("تم الاسترجاع من النسخة")}
 function stPage(){const sn=snaps().reverse();return `<h2>الطالبات والحفظ والنسخ</h2><p class="sub">الدرجات تنحفظ تلقائياً على هذا الجهاز والمتصفح. خذي نسخة احتياطية قبل تغيير الجهاز أو المتصفح. الاستيراد يتعرف تلقائياً على النسخة القديمة ويحوّل درجاتها إلى صفحات الدرجات والنتائج هنا.</p>
+<details><summary>استعادة الأسماء الأصلية وكشف الدرجات من الملف الخاص</summary><div style="padding:0 12px 10px">
+<p class="sub">هذه الخطوة تنقل الأسماء وكشف الدرجات الأصليين من الملف الخاص إلى هذا الجهاز فقط. افتحي ملف <a href="https://github.com/lalahhemm2000-hub/-student-followup-/blob/main/index.html" target="_blank" rel="noopener">index.html في المستودع الخاص</a>، ونزّليه على الموبايل، ثم اختاريه من هنا. لا تختاري ملف index.html الموجود في المستودع العام؛ فهو قالب بلا أسماء.</p>
+<label class="btn btn2">اختيار ملف index.html الأصلي<input type="file" accept=".html,text/html" hidden onchange="importOriginalRosterFile(this.files[0]);this.value=''"></label>
+<p class="sub">يُقرأ الملف داخل المتصفح ولا يُرفع إلى GitHub. الاستيراد يحدّث أسماء الطالبات وكشف الدرجات المرفق، ويحافظ على درجات التمارين والتقييمات الموجودة وفق ترتيب الطالبات نفسه. تُحفظ نسخة احتياطية محلية قبل الاستبدال.</p>
+</div></details>
 <details><summary>مزامنة مشفّرة بين الموبايلات (GitHub)</summary><div style="padding:0 12px 10px">
 <p class="sub">تُحفظ النسخة المشفّرة داخل مستودع GitHub خاص مستقل مخصص للخزنة. أنشئي مستودعاً خاصاً باسم student-followup-vault، وفعّلي README حتى يكون فرع main موجوداً. لا تستخدمي مستودع التطبيق العام أو المستودع الذي يحتوي ملفاتك وبياناتك الأصلية.</p><p class="sub">أدخلي رمزاً محدوداً بهذا المستودع فقط وكلمة تشفير قوية نفسها على كل جهاز. تُشفّر البيانات قبل رفعها، والمزامنة تحتاج اتصالاً بالإنترنت.</p>
 <label class="fld">رمز GitHub Fine-grained token (خاص بمستودع الخزنة فقط)
