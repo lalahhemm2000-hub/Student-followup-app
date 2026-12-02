@@ -41,7 +41,7 @@ jobs:
           fs.writeFileSync('/tmp/daily-app.js', dailyScripts[0][1]);
           const manifest = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
           if (manifest.display !== 'standalone') throw new Error('PWA display mode must be standalone.');
-          if (!html.includes('navigator.serviceWorker.register("./sw.js")')) throw new Error('Service worker registration missing.');
+          if (!html.includes('navigator.serviceWorker.register("./sw.js"')) throw new Error('Service worker registration missing.');
           if (!fs.existsSync('icons/app-icon.svg') || !fs.existsSync('sw.js')) throw new Error('PWA support files missing.');
           console.log('Privacy and PWA structure checks passed.');
           NODE
