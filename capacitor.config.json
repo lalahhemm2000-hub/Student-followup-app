@@ -1,0 +1,12 @@
+{
+  "appId": "com.lalahhemm2000.studentfollowup",
+  "appName": "متابعة الطالبات",
+  "webDir": "www",
+  "server": {
+    "url": "https://lalahhemm2000-hub.github.io/Student-followup-app/",
+    "cleartext": false,
+    "allowNavigation": [
+      "lalahhemm2000-hub.github.io"
+    ]
+  }
+}
