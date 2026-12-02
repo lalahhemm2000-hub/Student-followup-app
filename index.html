@@ -234,13 +234,13 @@ async function importOriginalRosterFile(file){
   if(!nm||!pm)throw new Error("لم أجد بيانات الأسماء وكشف الدرجات. اختاري index.html من المستودع الخاص الأصلي.");
   const names=JSON.parse(nm[1]).split(",");
   const rows=JSON.parse(pm[1]);
-  if(names.length!==33||new Set(names).size!==33||rows.length!==33||!rows.every((r,i)=>Array.isArray(r)&&r.length===9&&r[0]===names[i]))throw new Error("الملف لا يحتوي قائمة أصلية مكتملة ومتطابقة من 33 طالبة.");
+  if(names.length!==33||new Set(names).size!==33||rows.length!==33||!rows.every((r,i)=>Array.isArray(r)&&r.length===9&&typeof r[0]==="string"&&(r[0]===names[i]||(i===7&&names[i].startsWith(r[0]+" ")))&&r.slice(1).every(v=>v===null||(typeof v==="number"&&Number.isFinite(v)&&v>=0))))throw new Error("الملف لا يحتوي قائمة أصلية مكتملة ومتطابقة من 33 طالبة.");
   if(!Array.isArray(S.st)||S.st.length!==33)throw new Error("عدد الطالبات في التطبيق ليس 33؛ أوقفت الاستيراد حتى لا تختلط الدرجات.");
   if(!confirm("تم التحقق من 33 اسماً و33 سجل درجات. سيُستبدل كشف الدرجات المرفق وتُحدّث أسماء الطالبات بحسب ترتيبهن، مع الإبقاء على درجات التمارين والتقييمات الحالية في صفوفها. متابعة؟"))return;
   const next=JSON.parse(JSON.stringify(S));
   const nameMap=new Map(next.st.map((name,i)=>[name,names[i]]));
   next.st=names.slice();
-  next.pdfResults=rows.map(r=>({name:r[0],absence:r[1],participation:r[2],dailyExamTotal:r[3],exerciseTotal:r[4],oralRaw:r[5],theory:r[6],affiliateOral:r[7],affiliateTheory:r[8]}));
+  next.pdfResults=rows.map((r,i)=>({name:names[i],absence:r[1],participation:r[2],dailyExamTotal:r[3],exerciseTotal:r[4],oralRaw:r[5],theory:r[6],affiliateOral:r[7],affiliateTheory:r[8]}));
   ["par","weak"].forEach(k=>(next[k]||[]).forEach(x=>{if(nameMap.has(x.nm))x.nm=nameMap.get(x.nm)}));
   (next.lab||[]).forEach(x=>{if(nameMap.has(x.nm))x.nm=nameMap.get(x.nm)});
   next.savedAt=Date.now();
