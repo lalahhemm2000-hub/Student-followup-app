@@ -89,7 +89,7 @@ let S=load(),V={tab:"home",id:null},tm,pd=null;
 const dailyMode=s=>s.mode||"both";
 const dailyTab=s=>({practical:"dpr",theory:"dth",both:"dboth"}[dailyMode(s)]||"dboth");
 const h0=(location.hash||"").slice(1);if(S.sh.some(s=>s.id==h0)){const hs=S.sh.find(s=>s.id==h0);V={tab:hs.kind==="daily"?dailyTab(hs):hs.kind,id:h0}}else if(TABS.some(t=>t[0]==h0))V.tab=h0;
-function mergeGradeBookFromStorage(){try{const z=JSON.parse(localStorage.getItem("mdt2")||"{}");if(z.gradeBook&&(!S.gradeBook||(Number(z.gradeBook.savedAt)||0)>=(Number(S.gradeBook.savedAt)||0)))S.gradeBook=z.gradeBook}catch(e){}}
+function mergeGradeBookFromStorage(){try{const z=JSON.parse(localStorage.getItem("mdt2")||"{}");if(z.gradeBook&&(!S.gradeBook||(Number(z.gradeBook.savedAt)||0)>(Number(S.gradeBook.savedAt)||0)))S.gradeBook=z.gradeBook;S.savedAt=Math.max(Number(S.savedAt)||0,Number(S.gradeBook&&S.gradeBook.savedAt)||0)}catch(e){}}
 function save(){if(RO)return;mergeGradeBookFromStorage();S.savedAt=Date.now();clearTimeout(tm);tm=setTimeout(()=>{try{localStorage.setItem("mdt2",JSON.stringify(S));setSv("ok")}catch(e){setSv("err")}},300)}
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])),sh_=id=>S.sh.find(s=>s.id==id);
 function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(t._t);t._t=setTimeout(()=>t.style.display="none",5500)}
