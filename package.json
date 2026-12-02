@@ -1,0 +1,13 @@
+{
+  "name": "student-followup-android-wrapper",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Android shell for the GitHub Pages student follow-up app",
+  "dependencies": {
+    "@capacitor/core": "8.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.4.3",
+    "@capacitor/android": "8.4.3"
+  }
+}
