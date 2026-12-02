@@ -44,6 +44,67 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
+      - name: Add Android Downloads bridge for WebView
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/java/com/lalahhemm2000/studentfollowup/MainActivity.java")
+          s = p.read_text()
+          s = s.replace("import com.getcapacitor.BridgeActivity;", """import com.getcapacitor.BridgeActivity;
+          import android.os.Bundle;
+          import android.os.Build;
+          import android.webkit.JavascriptInterface;
+          import android.content.ContentValues;
+          import android.provider.MediaStore;
+          import android.os.Environment;
+          import java.io.OutputStream;
+          import java.util.Base64;""")
+          s = s.replace("public class MainActivity extends BridgeActivity {}", """public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  getBridge().getWebView().addJavascriptInterface(new DownloadBridge(), "AndroidDownloads");
+              }
+
+              public class DownloadBridge {
+                  @JavascriptInterface
+                  public String saveFile(String fileName, String mimeType, String base64) {
+                      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return "ERROR:Android 10 or newer is required";
+                      android.net.Uri uri = null;
+                      try {
+                          String safeName = (fileName == null ? "export.xlsx" : fileName)
+                              .replace("/", "_").replace("\\\\", "_");
+                          ContentValues values = new ContentValues();
+                          values.put(MediaStore.MediaColumns.DISPLAY_NAME, safeName);
+                          values.put(MediaStore.MediaColumns.MIME_TYPE,
+                              mimeType == null ? "application/octet-stream" : mimeType);
+                          values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                          values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                          uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                          if (uri == null) return "ERROR:Could not create Downloads file";
+                          byte[] data = Base64.getDecoder().decode(base64);
+                          try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                              if (out == null) throw new IllegalStateException("Could not open output stream");
+                              out.write(data);
+                              out.flush();
+                          }
+                          ContentValues ready = new ContentValues();
+                          ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                          getContentResolver().update(uri, ready, null, null);
+                          return uri.toString();
+                      } catch (Exception e) {
+                          if (uri != null) getContentResolver().delete(uri, null, null);
+                          return "ERROR:" + e.getClass().getSimpleName() + ": " + e.getMessage();
+                      }
+                  }
+              }
+          }""")
+          if "addJavascriptInterface(new DownloadBridge()" not in s:
+              raise SystemExit("Failed to install Android Downloads bridge")
+          p.write_text(s)
+          print("Android Downloads bridge installed")
+          PY
+
       - name: Build installable APK
         run: |
           cd android
