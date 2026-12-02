@@ -228,12 +228,133 @@ function snap(label){if(RO)return;try{const a=snaps();a.push({at:Date.now(),labe
 function autoSnap(){const a=snaps(),t=new Date().toISOString().slice(0,10);if(!a.length||new Date(a[a.length-1].at).toISOString().slice(0,10)!=t)snap("تلقائية يومية")}
 function useSnap(at){const x=snaps().find(a=>a.at==at);if(!x)return;snap("قبل الاسترجاع");S=mig(JSON.parse(x.d));save();go("st");toast("تم الاسترجاع من النسخة")}
 function stPage(){const sn=snaps().reverse();return `<h2>الطالبات والحفظ والنسخ</h2><p class="sub">الدرجات تنحفظ تلقائياً على هذا الجهاز والمتصفح. خذي نسخة احتياطية قبل تغيير الجهاز أو المتصفح. الاستيراد يتعرف تلقائياً على النسخة القديمة ويحوّل درجاتها إلى صفحات الدرجات والنتائج هنا.</p>
+<details><summary>مزامنة مشفّرة بين الموبايلات (GitHub)</summary><div style="padding:0 12px 10px">
+<p class="sub">تُحفظ نسخة مشفّرة داخل المستودع الخاص المرتبط بحسابچ، وليس في المستودع العام. أدخلي رمز GitHub وكلمة تشفير واحدة نفسها على كل جهاز، ثم اضغطي مزامنة. لا تُرسَل البيانات بصيغتها المقروءة إلى GitHub.</p>
+<label class="fld">رمز GitHub Fine-grained token
+<input id="sfSyncToken" type="password" autocomplete="off" placeholder="github_pat_..." oninput="setSyncToken(this.value)"></label>
+<label class="fld">كلمة تشفير النسخة (12 حرفاً على الأقل)
+<input id="sfSyncPassword" type="password" autocomplete="new-password" placeholder="كلمة سر مشتركة بين أجهزتچ" oninput="setSyncPassword(this.value)"></label>
+<div class="add"><button onclick="syncNow()">مزامنة الآن</button></div>
+<p class="sub" id="sfSyncStatus" role="status">المزامنة لم تُنفّذ بعد. الرمز وكلمة التشفير لا يُحفظان في التطبيق.</p>
+<p class="sub">صلاحية الرمز المطلوبة: Contents قراءة وكتابة للمستودع الخاص فقط. عند إغلاق التطبيق ستحتاجين إدخال الرمز مجدداً. لا تشاركي الرمز مع أي شخص.</p>
+</div></details>
 <details><summary>بيانات الاستمارات الرسمية (للطباعة)</summary><div style="padding:0 12px 10px">${[["school","المدرسة"],["teacher","اسم المدرس"],["subject","المادة"],["cls","الصف والشعبة"],["year","السنة الدراسية"]].map(([k,l])=>`<label class="fld">${l}<input value="${esc(S.info[k])}" onchange="S.info['${k}']=this.value;save()"></label>`).join("")}</div></details>
 <details open><summary>أسماء الطالبات (${S.st.length})</summary><div style="padding:0 12px 10px"><p class="sub">تعديل الاسم يبقى بمكانه وتبقى درجاته. الحذف ينقل الطالبة مع درجاتها للمحذوفات وتكدرين ترجعينها.</p>${S.st.map((n,i)=>`<div class="add" style="margin:3px 0"><span style="width:26px;flex:none">${i+1}</span><input value="${esc(n)}" onchange="renSt(${i},this.value)"><button class="btn3" onclick="delSt(${i})">حذف</button></div>`).join("")}<div class="add"><input id="newst" placeholder="اسم طالبة جديدة"><button onclick="addSt()">+ إضافة</button></div></div></details>
 <details><summary>النسخ الاحتياطية (${sn.length})</summary><div style="padding:0 12px 10px"><div class="add"><button onclick="backup()">تنزيل نسخة احتياطية</button><label class="btn btn2">استيراد / تحويل ملف درجات<input type="file" accept=".json,application/json" hidden onchange="restore(this.files[0]);this.value=''"></label><button class="btn2" onclick="snap('يدوية');go('st');toast('تم حفظ نسخة على الجهاز')">حفظ نسخة داخلية</button></div>${sn.map(a=>`<div class="lec" style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span>${new Date(a.at).toLocaleString("ar-IQ")} · ${esc(a.label)}</span><span><button class="btn2" onclick="useSnap(${a.at})">استرجاع</button> <button class="btn3" onclick="delSnap(${a.at})">حذف</button></span></div>`).join("")}</div></details>
 <details><summary>المحذوفات (${S.trash.length})</summary><div style="padding:0 12px 10px">${S.trash.map(t=>`<div class="lec" style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span>${esc(t.type=="sh"?title(t.obj):t.type=="st"?"👤 "+t.obj.name:(t.obj.nm||"سجل"))} <small class="sub">${new Date(t.at).toLocaleDateString("ar-IQ")}</small></span><span><button class="btn2" onclick="untrash('${t.id}')">استرجاع</button> <button class="btn3" onclick="purge('${t.id}')">حذف نهائي</button></span></div>`).join("")||'<p class="sub">فاضي.</p>'}${S.trash.length?'<button class="btn3" onclick="purgeAll()">إفراغ المحذوفات نهائياً</button>':""}</div></details>`}
 let ts,PD=[];
 function setSv(x){const e=$("#sv");if(e)e.textContent={ok:"✓ محفوظ على هذا الجهاز",sync:"جارٍ الحفظ…",local:"الحفظ محلي على هذا الجهاز",err:"تعذر الحفظ؛ نزّلي نسخة احتياطية"}[x]||""}
+
+const SF_SYNC_OWNER="lalahhemm2000-hub",SF_SYNC_REPO="-student-followup-",SF_SYNC_PATH="student-data/records.enc.json";
+let sfSyncBusy=false;
+function setSyncToken(v){window.__sfSyncToken=String(v||"").trim()}
+function setSyncPassword(v){window.__sfSyncPassword=String(v||"")}
+function sfSyncStatus(msg){const e=document.getElementById("sfSyncStatus");if(e)e.textContent=msg}
+function sfToB64(bytes){let bin="";for(let i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(bin)}
+function sfFromB64(value){const bin=atob(String(value||"").replace(/\s/g,"")),out=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out}
+async function sfDeriveKey(password,salt,usage){
+ const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"]);
+ return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:310000,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,[usage]);
+}
+async function sfEncryptBundle(bundle,password){
+ const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+ const key=await sfDeriveKey(password,salt,"encrypt");
+ const data=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(bundle)));
+ return {format:"student-followup-encrypted-v1",kdf:"PBKDF2-SHA256",iterations:310000,salt:sfToB64(salt),iv:sfToB64(iv),ciphertext:sfToB64(new Uint8Array(data)),updatedAt:Date.now()};
+}
+async function sfDecryptBundle(payload,password){
+ if(!payload||payload.format!=="student-followup-encrypted-v1"||payload.kdf!=="PBKDF2-SHA256")throw new Error("صيغة النسخة المشفّرة غير معروفة");
+ const key=await sfDeriveKey(password,sfFromB64(payload.salt),"decrypt");
+ const data=await crypto.subtle.decrypt({name:"AES-GCM",iv:sfFromB64(payload.iv)},key,sfFromB64(payload.ciphertext));
+ const bundle=JSON.parse(new TextDecoder().decode(data));
+ if(!bundle||bundle.format!=="student-followup-bundle-v1"||!bundle.state||!Array.isArray(bundle.state.st)||!Array.isArray(bundle.state.sh))throw new Error("النسخة لا تحتوي بيانات تطبيق صحيحة");
+ return bundle;
+}
+function sfCollectBundle(){
+ const archives={};
+ (S.archives||[]).forEach(a=>{const raw=getArchive(a.id);if(raw)archives[a.id]=raw});
+ return {format:"student-followup-bundle-v1",state:JSON.parse(JSON.stringify(S)),archives,snapshots:snaps()};
+}
+function sfApplyBundle(bundle){
+ const before=snaps();
+ before.push({at:Date.now(),label:"قبل الاستعادة من GitHub",d:JSON.stringify(S)});
+ S=mig(bundle.state);
+ try{localStorage.setItem("mdt2",JSON.stringify(S))}catch(e){throw new Error("مساحة التخزين في هذا الجهاز غير كافية")}
+ Object.entries(bundle.archives||{}).forEach(([id,raw])=>{try{localStorage.setItem("mdt2_arch_"+id,raw)}catch(e){}});
+ const combined=[...(bundle.snapshots||[]),before[before.length-1]].slice(-8);
+ try{localStorage.setItem("mdt2_snaps",JSON.stringify(combined))}catch(e){}
+ go("st");
+}
+function sfApiHeaders(token){return {Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}}
+async function sfReadJson(url,token){const r=await fetch(url,{headers:sfApiHeaders(token),cache:"no-store"});let j={};try{j=await r.json()}catch(e){}return {r,j}}
+async function sfWriteEncrypted(url,token,payload,sha){
+ const content=sfToB64(new TextEncoder().encode(JSON.stringify(payload)));
+ const body={message:"Update encrypted student follow-up backup",content,branch:"main"};
+ if(sha)body.sha=sha;
+ const r=await fetch(url,{method:"PUT",headers:{...sfApiHeaders(token),"Content-Type":"application/json"},body:JSON.stringify(body)});
+ let j={};try{j=await r.json()}catch(e){}
+ if(!r.ok)throw new Error(r.status===409||r.status===422?"تغيّرت النسخة على GitHub أثناء المزامنة. لم أستبدلها؛ اضغطي مزامنة مرة أخرى.":(j.message||"تعذرت كتابة النسخة على GitHub ("+r.status+")"));
+ return j;
+}
+async function syncNow(){
+ if(sfSyncBusy)return;
+ const token=window.__sfSyncToken||"",password=window.__sfSyncPassword||"";
+ if(!token||!password){toast("أدخلي رمز GitHub وكلمة التشفير أولاً");return}
+ if(password.length<12){toast("كلمة التشفير يجب أن تكون 12 حرفاً على الأقل");return}
+ if(!navigator.onLine){toast("المزامنة تحتاج اتصالاً بالإنترنت");return}
+ if(!window.crypto||!crypto.subtle){toast("التشفير الآمن غير متاح في هذا المتصفح");return}
+ sfSyncBusy=true;sfSyncStatus("جارٍ الاتصال بالمستودع الخاص والتحقق من الصلاحيات…");
+ const base="https://api.github.com/repos/"+SF_SYNC_OWNER+"/"+SF_SYNC_REPO;
+ const fileUrl=base+"/contents/"+SF_SYNC_PATH.split("/").map(encodeURIComponent).join("/");
+ try{
+  const meta=await sfReadJson(base,token);
+  if(!meta.r.ok)throw new Error(meta.r.status===401||meta.r.status===403?"رمز GitHub غير صحيح أو لا يملك الصلاحيات المطلوبة.": "تعذر الوصول إلى المستودع الخاص. تحققي من الرمز واسم المستودع.");
+  if(meta.j.private!==true)throw new Error("أوقفت المزامنة لأن مستودع البيانات ليس خاصاً.");
+  const remoteFile=await sfReadJson(fileUrl,token);
+  if(!remoteFile.r.ok&&remoteFile.r.status!==404)throw new Error("تعذر قراءة النسخة من GitHub ("+remoteFile.r.status+").");
+  const localBundle=sfCollectBundle(),localTime=Number(localBundle.state.savedAt)||0;
+  if(remoteFile.r.status===404){
+   if(!S.savedAt){S.savedAt=Date.now();localStorage.setItem("mdt2",JSON.stringify(S))}
+   const fresh=sfCollectBundle(),encrypted=await sfEncryptBundle(fresh,password);
+   await sfWriteEncrypted(fileUrl,token,encrypted,null);
+   sfSyncStatus("✓ رُفعت أول نسخة مشفّرة إلى المستودع الخاص.");
+   toast("تم إنشاء النسخة المشفّرة على GitHub ✓");return;
+  }
+  const remotePayload=JSON.parse(new TextDecoder().decode(sfFromB64(remoteFile.j.content)));
+  const remoteBundle=await sfDecryptBundle(remotePayload,password);
+  const remoteTime=Number(remoteBundle.state.savedAt)||Number(remotePayload.updatedAt)||0;
+  if(remoteTime>localTime){
+   if(confirm("توجد نسخة أحدث على GitHub. هل تريدين استعادتها على هذا الجهاز؟ سيتم حفظ نسخة محلية قبل الاستبدال.")){
+    sfApplyBundle(remoteBundle);
+    sfSyncStatus("✓ تم تنزيل أحدث نسخة من GitHub وحفظها على هذا الجهاز.");
+    toast("تمت استعادة البيانات من GitHub ✓");
+   }else sfSyncStatus("لم يتغير شيء. النسخة الأحدث ما زالت محفوظة على GitHub.");
+   return;
+  }
+  if(remoteTime===localTime){
+   if(JSON.stringify(remoteBundle.state)===JSON.stringify(localBundle.state)){
+    sfSyncStatus("✓ هذا الجهاز والنسخة على GitHub متطابقان.");
+    toast("البيانات متزامنة ✓");
+   }else{
+    sfSyncStatus("تعارض: وقت النسختين متساوٍ لكن محتواهما مختلف. لم أستبدل أياً منهما؛ نزّلي نسخة احتياطية وراجعي البيانات قبل المتابعة.");
+    toast("وجدت اختلافاً ولم أكتب فوق أي نسخة");
+   }
+   return;
+  }
+  if(!confirm("بيانات هذا الجهاز أحدث من النسخة على GitHub. هل تريدين رفعها واستبدال النسخة الأقدم؟ سيبقى سجل GitHub السابق متاحاً في تاريخ المستودع.")){
+   sfSyncStatus("لم يتم رفع شيء. النسخة المحلية باقية كما هي.");return;
+  }
+  const encrypted=await sfEncryptBundle(localBundle,password);
+  await sfWriteEncrypted(fileUrl,token,encrypted,remoteFile.j.sha);
+  sfSyncStatus("✓ رُفعت أحدث بيانات هذا الجهاز مشفّرة إلى GitHub.");
+  toast("اكتملت المزامنة ✓");
+ }catch(e){
+  const message=e&&e.message?e.message:"حدث خطأ غير معروف أثناء المزامنة";
+  sfSyncStatus("تعذرت المزامنة: "+message);
+  toast("تعذرت المزامنة: "+message);
+ }finally{sfSyncBusy=false}
+}
+
 function schedSync(){}
 addEventListener("pagehide",()=>{if(RO)return;try{localStorage.setItem("mdt2",JSON.stringify(S))}catch(e){}});
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&!RO){try{localStorage.setItem("mdt2",JSON.stringify(S))}catch(e){}}});
@@ -436,7 +557,7 @@ function updateOfflineNote(){
  const n=document.getElementById("offlineNote");
  if(!n)return;
  n.textContent=navigator.onLine
-  ?"الاتصال متاح. تُحفظ البيانات على هذا الجهاز؛ المزامنة بين الأجهزة غير متاحة حالياً."
+  ?"الاتصال متاح. تُحفظ التغييرات محلياً؛ استخدمي المزامنة المشفّرة من صفحة الطالبات لنقلها بين الأجهزة."
   :"أنتِ دون اتصال. يمكنك متابعة العمل على البيانات المحفوظة بهذا الجهاز.";
 }
 window.addEventListener("online",updateOfflineNote);
