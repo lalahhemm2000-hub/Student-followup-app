@@ -123,7 +123,19 @@ function saveDailyStudent(id){const sh=sh_(id),i=Number.isInteger(sh.entryIndex)
 function dtable(sh){let h=`<p class="sub">الكل حاضرات تلقائياً عند العرض، ويمكن تعديل حالة الحضور والدرجات من الجدول أيضاً. <b id="cnt">${cnt(sh)}</b></p><div class="wrap"><table><tr><th>ت</th><th>الطالبة</th><th>الحضور</th>${sh.cols.map(c=>`<th>${esc(c[0])}<br>(${c[1]})</th>`).join("")}<th>ملاحظات</th></tr>`;S.st.forEach((_,i)=>{h+=`<tr>${drow(sh,i)}</tr>`});return h+"</table></div>"}
 function cyc(b,id,i){const s=sh_(id);s.att=s.att||{};const o={p:"a",a:"e",e:"p"}[s.att[i]||"p"];if(o=="p")delete s.att[i];else s.att[i]=o;b.closest("tr").innerHTML=drow(s,i);$("#cnt").textContent=cnt(s);const al=$("#abl");if(al)al.innerHTML=absList(s);save()}
 function sy(b,id,i,k){const s=sh_(id);s.x=s.x||{};const o=s.x[i]=s.x[i]||{};if(o[k])delete o[k];else o[k]=1;if(!Object.keys(o).length)delete s.x[i];b.className="st "+(o[k]?"a":"p");b.textContent=o[k]?"✗":"✓";save()}
-function sess(sh){const f=(k,l,ta)=>`<label class="fld">${l}${ta?`<textarea onchange="sh_('${sh.id}').${k}=this.value;save()">${esc(sh[k])}</textarea>`:`<input value="${esc(sh[k])}" onchange="sh_('${sh.id}').${k}=this.value;save()">`}</label>`;return f("taken","شنو أخذت بالحصة",1)+f("plan","الخطة اليومية",1)+f("exn","رقم التمرين (إن وجد)")+f("snotes","ملاحظات الحصة")+examBox(sh)}
+function sess(sh){
+ const f=(key,label,area)=>{
+  const change='sh_("'+sh.id+'").'+key+'=this.value;save()';
+  const value=esc(sh[key]||"");
+  return area?'<label class="fld">'+label+'<textarea onchange="'+change+'">'+value+'</textarea></label>':'<label class="fld">'+label+'<input value="'+value+'" onchange="'+change+'"></label>';
+ };
+ const practical=f("taken","محتوى الجزء العملي",1)+f("plan","خطة الجزء العملي",1)+f("exn","رقم التمرين العملي (إن وجد)",0)+f("snotes","ملاحظات الجزء العملي",0);
+ const theory=f("theoryTaken","محتوى الجزء النظري",1)+f("theoryPlan","خطة الجزء النظري",1)+f("theoryNotes","ملاحظات الجزء النظري",0);
+ const exam=sh.cols.some(c=>c[0]==="امتحان يومي")?examBox(sh):"";
+ if(dailyMode(sh)==="practical")return "<h3>الجزء العملي</h3>"+practical;
+ if(dailyMode(sh)==="theory")return "<h3>الجزء النظري</h3>"+theory+exam;
+ return "<h3>الجزء العملي</h3>"+practical+"<h3>الجزء النظري</h3>"+theory+exam;
+}
 
 
 function detail(sh){const ex=sh.kind=="ex",dy=sh.kind=="daily",k=sh.kind,ce=k=="ce"||k=="mex",qi=S.cal.m.indexOf(sh.mo);
