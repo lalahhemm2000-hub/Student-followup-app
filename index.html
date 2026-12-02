@@ -139,13 +139,41 @@ function sess(sh){
 }
 
 
-function detail(sh){const ex=sh.kind=="ex",dy=sh.kind=="daily",k=sh.kind,ce=k=="ce"||k=="mex",qi=S.cal.m.indexOf(sh.mo);
+function detailLegacy(sh){const ex=sh.kind=="ex",dy=sh.kind=="daily",k=sh.kind,ce=k=="ce"||k=="mex",qi=S.cal.m.indexOf(sh.mo);
 return `<button class="back" onclick="go('${dy?dailyTab(sh):k}')">← رجوع إلى ${(dy?(dailyMode(sh)==="practical"?"المحاضرات العملية":dailyMode(sh)==="theory"?"المحاضرات النظرية":"المحاضرات العملية والنظرية"):(TABS.find(t=>t[0]==k)||[0,"القائمة"])[1])}</button><h2>${esc(title(sh))}</h2>${dy?"":`<p class="sub">معدل الصف: <b id="av">${stat(sh)[0]}</b> / ${maxOf(sh)}</p>`}
 ${ex?`<label class="fld">اسم التمرين<input value="${esc(sh.title)}" onchange="sh_('${sh.id}').title=this.value;save();render()"></label><label class="fld">تاريخ التقييم (حتى ينسحب للشهر)<input type="date" value="${esc(sh.date||"")}" onchange="sh_('${sh.id}').date=this.value;save()"></label><label class="fld">محتوى التمرين (الخطوات والنقاط الحاكمة)<textarea onchange="sh_('${sh.id}').notes=this.value;save()">${esc(sh.notes||"")}</textarea></label>`:""}
 ${ce?`<label class="fld">اسم الامتحان / الفصل<input value="${esc(sh.title)}" onchange="sh_('${sh.id}').title=this.value;save();render()"></label><label class="fld">التاريخ<input type="date" value="${esc(sh.date||"")}" onchange="${k=="mex"?`setMexDate('${sh.id}',this.value)`:`sh_('${sh.id}').date=this.value;save();render()`}"></label><label class="fld">الدرجة العظمى<input type="number" value="${sh.cols[0][1]}" onchange="sh_('${sh.id}').cols[0][1]=+this.value||10;syncMonth(sh_('${sh.id}').mo);save();render()"></label>`:""}
 ${k=="mex"?`<label class="fld">نوع الامتحان<select onchange="setMexType('${sh.id}',this.value)">${Object.entries(MX).map(([t,v])=>`<option value="${t}" ${t==sh.t?"selected":""}>${v[0]}</option>`).join("")}</select></label>`:""}${dy?`<label class="fld">تاريخ المحاضرة<input type="date" value="${esc(sh.title)}" onchange="sh_('${sh.id}').title=this.value;save();render()"></label>`+sess(sh):""}${k=="dm"||k=="month"?`<label class="fld">الشهر<input type="month" value="${esc(sh.mo)}" onchange="setMo('${sh.id}',this.value)"></label>`:""}${k=="dm"?'<p class="sub">تنسحب من حصص الشهر: الغياب يخصم من الحضور والمجاز ما يخصم، والسلوك والمشاركات والمستلزمات معدل درجاتها بالحصص، والامتحانات والواجبات وامتحانات نهاية الفصل (حسب تاريخها). وتكدرين تعدلين أي رقم يدوي.</p>':""}${k=="month"?`<p class="sub">المجموع الشهري = النظري (${sh.cols[0][1]}) + التقييم اليومي (${sh.cols[1][1]}) + معدل التمارين العملية والشفوي (${Math.max(sh.cols[2][1],sh.cols[3][1])} = ${maxOf(sh)}. أي (درجة التمارين + درجة الشفوي) ÷ 2، ثم تُجمع مع النظري واليومي. النجاح ${r1(maxOf(sh)*pass("month"))}.${S.sh.some(x=>x.kind=="mex"&&x.mo==sh.mo)?" درجات النظري والتمارين والشفوي تنزل تلقائياً من تبويب الامتحانات الشهرية، واليومي من التقييم اليومي الشهري.":""}${qi>=0?` الامتحان النظري: ${esc(S.cal.t[qi])||"—"} · الشفوي: ${esc(S.cal.o[qi])||"—"}`:""}</p>`:""}
 ${ex||dy?`<details><summary>تعديل فقرات التقييم ودرجاتها</summary><div style="padding:0 12px 10px"><p class="sub">سطر لكل فقرة بصيغة: الاسم|الدرجة</p><textarea id="ce" style="min-height:110px">${sh.cols.map(c=>c.join("|")).join("\n")}</textarea><button onclick="applyCols('${sh.id}')">تطبيق</button></div></details>`:""}
 <div class="tools">${k=="dm"&&!sh.legacyImport?`<button class="btn2" onclick="pullDM('${sh.id}')">⬇ سحب التقييم من الحصص</button>`:""}${k=="month"&&!sh.legacyImport?`<button class="btn2" onclick="pull('${sh.id}')">⬇ سحب التمارين</button>`:""}${k=="month"||k=="dm"?exBtns("main table"):""}<button class="btn3" onclick="clearSheet('${sh.id}')">تفريغ الدرجات</button><button class="btn3" onclick="del('${sh.id}')">حذف الصفحة</button></div>${dy?absBox(sh):""}${ex?labBox(sh):""}${k=="ce"||k=="mex"||k=="month"?missBox(sh):""}${k=="dm"?compNote(sh):""}${qbar(sh)}${dy?dailyEntry(sh)+`<details><summary>عرض الجدول الكامل والتعديل اليدوي</summary>${dtable(sh)}</details>`:table(sh)}${k=="dm"?`<details class="integrated-grades"><summary>التقييمات التفصيلية — الأقسام والأعمدة والدرجات</summary><p class="sub">أُضيف برنامج درجات التقييم اليومي داخل صفحة التقييم اليومي نفسها، مع أدوات الإدخال والنتائج والأعمدة والطباعة والنسخ الاحتياطي.</p><iframe title="التقييمات التفصيلية" src="./grades.html" loading="lazy" style="display:block;width:100%;height:1050px;border:1px solid var(--bd);border-radius:12px;background:var(--bg)"></iframe></details>`:""}${k=="month"?legacyBreakdownHtml(sh):""}`}
+
+const mexTabState={};
+function setMexSheetTab(id,tab){mexTabState[id]=tab;render()}
+function mexResultsTable(sh){
+ let rows="",filled=0,total=0;
+ S.st.forEach((n,i)=>{const v=tot(sh,i),ok=complete(sh,i);if(v!=null){filled++;total+=v}
+ rows+=`<tr><td>${i+1}</td><td class="nm">${esc(n)}</td><td>${v??"—"}</td><td>${v==null?"—":res(sh,v,i)}</td><td>${ok?"مكتمل":v==null?"لم تُدخل الدرجة":"غير مكتمل"}</td></tr>`});
+ const avg=filled?r1(total/filled):"—";
+ return `<div class="lec"><b>ملخص الدرجات</b><p class="sub">الطالبات المسجلات: ${filled} من ${S.st.length} · معدل الدرجات المدخلة: ${avg} من ${maxOf(sh)}</p><div class="wrap"><table><tr><th>ت</th><th>الطالبة</th><th>الدرجة</th><th>النتيجة</th><th>حالة الإدخال</th></tr>${rows}</table></div></div>`
+}
+function mexDetail(sh){
+ const id=sh.id,tab=mexTabState[id]||"entry",tabs=[["entry","الإدخال"],["results","الدرجات"],["columns","الأعمدة"]];
+ const nav=`<div class="add keep" style="margin:12px 0">${tabs.map(([k,l])=>`<button class="${tab===k?"":"btn2"}" onclick="setMexSheetTab('${id}','${k}')">${l}</button>`).join("")}</div>`;
+ const entry=`<div>${missBox(sh)}${qbar(sh)}${table(sh)}</div>`;
+ const results=`<div>${mexResultsTable(sh)}</div>`;
+ const columns=`<div class="lec">
+ <label class="fld">اسم الامتحان<input value="${esc(sh.title)}" onchange="sh_('${id}').title=this.value;save();render()"></label>
+ <label class="fld">تاريخ الامتحان<input type="date" value="${esc(sh.date||"")}" onchange="setMexDate('${id}',this.value)"></label>
+ <label class="fld">نوع الامتحان<select onchange="setMexType('${id}',this.value)">${Object.entries(MX).map(([t,v])=>`<option value="${t}" ${t==sh.t?"selected":""}>${v[0]}</option>`).join("")}</select></label>
+ <label class="fld">الدرجة العظمى<input type="number" min="1" step="0.5" value="${sh.cols[0][1]}" onchange="const v=+this.value;if(v>0){sh_('${id}').cols[0][1]=v;syncMonth(sh_('${id}').mo);save();render()}"></label>
+ <label class="fld">اسم عمود الدرجة<input value="${esc(sh.cols[0][0])}" onchange="sh_('${id}').cols[0][0]=this.value.trim()||'الدرجة';save();render()"></label>
+ <p class="sub">تغييرات هذا الامتحان تخص صفحته فقط، وتبقى مرتبطة بحساب الدرجة الشهرية تلقائياً.</p>
+ </div>`;
+ const panel=tab==="entry"?entry:tab==="results"?results:columns;
+ return `<button class="back" onclick="go('mex')">← رجوع إلى الامتحانات الشهرية</button><h2>${esc(title(sh))}</h2><p class="sub">معدل الصف: <b>${stat(sh)[0]}</b> / ${maxOf(sh)} · عدد الطالبات: ${S.st.length}</p>${nav}<div class="sheet-panel">${panel}</div><div class="tools"><button class="btn3" onclick="clearSheet('${id}')">تفريغ الدرجات</button><button class="btn3" onclick="del('${id}')">حذف الامتحان</button></div>`
+}
+function detail(sh){return sh.kind==="mex"?mexDetail(sh):detailLegacy(sh)}
+
 function listPage(k){
 if(k==="dpr"||k==="dth"||k==="dboth"){
   const mode=k==="dpr"?"practical":k==="dth"?"theory":"both";
