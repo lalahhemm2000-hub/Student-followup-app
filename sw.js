@@ -1,5 +1,5 @@
 /* Offline app shell only: never caches cross-origin content. */
-const CACHE_NAME = "student-followup-shell-v1";
+const CACHE_NAME = "student-followup-shell-v2";
 const APP_URL = new URL("./index.html", self.registration.scope).href;
 const APP_ASSETS = [
   APP_URL,
