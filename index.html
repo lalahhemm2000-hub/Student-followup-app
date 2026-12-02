@@ -190,7 +190,22 @@ document.addEventListener("input",e=>{const el=e.target;if(el.dataset.pdfRow!=nu
 if(sh.kind=="mex")syncMonth(sh.mo);if(sh.kind=="ann"){save();return}const tr=el.closest("tr"),t=tot(sh,i),tt=tr.querySelector(".tot");if(tt)tt.textContent=t??"";const rs=tr.querySelector(".rs");if(rs)rs.innerHTML=res(sh,t,i);const wk=tr.querySelector(".wk");if(wk)wk.textContent=pr(sh,i);const av=$("#av");if(av)av.textContent=stat(sh)[0];save()});
 document.addEventListener("change",e=>{const el=e.target;if(el.dataset&&el.dataset.s=="ann"&&el.dataset.j!=null)render()});
 function applyCols(id){snap("قبل تعديل الفقرات");const sh=sh_(id),ls=$("#ce").value.split("\n").map(l=>l.split("|")).filter(a=>a[0].trim()).map(a=>[a[0].trim(),+a[1]||0]);if(!ls.length)return;sh.cols=ls;Object.keys(sh.v).forEach(i=>{sh.v[i]=ls.map((c,j)=>{const x=sh.v[i][j];return x===""||x==null?"":Math.min(+x,c[1])})});save();render();toast("تم تعديل الفقرات")}
-function add(k){const t=$("#t-"+k).value.trim();if(!t)return toast(k=="ce"?"اكتبي اسم الامتحان":"اختاري التاريخ أو الشهر");if((k=="dm"||k=="month")&&S.sh.some(s=>s.kind==k&&s.mo==t))return toast("هذا الشهر موجود");const sh=mk(k,t,0);if(k=="dm"||k=="month"){sh.mo=t;sh.title="شهر "+t}if(k=="ce"){sh.date=$("#d-ce").value;sh.cols=[["الدرجة",+$("#m-ce").value||10]]}S.sh.push(sh);save();go(k,sh.id);toast("تمت الإضافة والحفظ ✓ — أدخلي الدرجات بالاسم والدرجة")}
+function add(k){
+ if(k==="dpr"||k==="dth"||k==="dboth"){
+  const date=document.getElementById("t-daily").value;
+  if(!date)return toast("اختاري تاريخ المحاضرة");
+  const mode=k==="dpr"?"practical":k==="dth"?"theory":"both";
+  const sh=mk("daily",date,0,{mode});
+  const checked=id=>!!(document.getElementById(id)&&document.getElementById(id).checked);
+  const homework=checked("opt-homework"),evaluation=checked("opt-evaluation"),exam=checked("opt-exam");
+  sh.cols=[];
+  if(evaluation)sh.cols.push(["التقييم اليومي",10]);
+  if(homework)sh.cols.push(["واجب بيتي",4]);
+  if(exam)sh.cols.push(["امتحان يومي",4]);
+  sh.hasExam=exam;
+  S.sh.push(sh);save();go(k,sh.id);toast("تمت إضافة المحاضرة ✓");return;
+ }
+const t=$("#t-"+k).value.trim();if(!t)return toast(k=="ce"?"اكتبي اسم الامتحان":"اختاري التاريخ أو الشهر");if((k=="dm"||k=="month")&&S.sh.some(s=>s.kind==k&&s.mo==t))return toast("هذا الشهر موجود");const sh=mk(k,t,0);if(k=="dm"||k=="month"){sh.mo=t;sh.title="شهر "+t}if(k=="ce"){sh.date=$("#d-ce").value;sh.cols=[["الدرجة",+$("#m-ce").value||10]]}S.sh.push(sh);save();go(k,sh.id);toast("تمت الإضافة والحفظ ✓ — أدخلي الدرجات بالاسم والدرجة")}
 function del(id){if(pd!=id){pd=id;return toast("اضغطي حذف مرة ثانية للتأكيد (ينتقل للمحذوفات ويمكن استرجاعه)")}const sh=sh_(id);snap("قبل حذف "+title(sh));S.trash.push({id:"t"+Date.now(),type:"sh",obj:sh,at:Date.now()});S.sh=S.sh.filter(s=>s.id!=id);PD.push("s_"+id);pd=null;if(sh.kind=="mex"){dropType(sh.mo,sh.t);syncMonth(sh.mo)}save();go(sh.kind)}
 function pullDM(id,q){const s=sh_(id),D=S.sh.filter(x=>x.kind=="daily"&&(x.title||"").startsWith(s.mo)),C=S.sh.filter(x=>x.kind=="mex"&&x.t=="d"&&x.mo==s.mo);if(!D.length&&!C.length)return q?0:toast("ما اكو حصص أو امتحانات بهذا الشهر");
 const idx=(d,n)=>d.cols.findIndex(c=>c[0]==n),avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,gv=(d,i,j)=>{const x=j<0?null:(d.v[i]||[])[j];return x===""||x==null?null:+x/d.cols[j][1]};
