@@ -27,6 +27,8 @@ jobs:
           if (!html.includes(mainNames)) throw new Error('Public main app contains unexpected student list.');
           if (!html.includes('const PDF_RESULT_SEED = [];')) throw new Error('Public PDF grade seed is not empty.');
           if (!html.includes('async function importOriginalRosterFile') || !html.includes('استعادة الأسماء الأصلية وكشف الدرجات من الملف الخاص')) throw new Error('Private original roster import feature missing.');
+          for (const key of ['dpr', 'dth', 'dboth']) if (!html.includes('"' + key + '"')) throw new Error('Lecture mode tab missing: ' + key);
+          for (const phrase of ['المحاضرات العملية', 'المحاضرات النظرية', 'المحاضرات العملية والنظرية', 'function dailyTab', 'theoryTaken', 'opt-evaluation']) if (!html.includes(phrase)) throw new Error('Lecture mode workflow missing: ' + phrase);
           if (!html.includes('const SF_SYNC_OWNER="lalahhemm2000-hub",SF_SYNC_REPO="student-followup-vault"')) throw new Error('Sync must use the dedicated private vault repository.');
           if (!html.includes('هذا الحل لا يعادل خادماً وسيطاً آمناً بالكامل')) throw new Error('Browser-token security warning missing.');
           if (html.includes('fonts.googleapis.com')) throw new Error('External Google Fonts request remains.');
