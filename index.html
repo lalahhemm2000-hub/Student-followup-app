@@ -90,7 +90,23 @@ const dailyMode=s=>s.mode||"both";
 const dailyTab=s=>({practical:"dpr",theory:"dth",both:"dboth"}[dailyMode(s)]||"dboth");
 const h0=(location.hash||"").slice(1);if(S.sh.some(s=>s.id==h0)){const hs=S.sh.find(s=>s.id==h0);V={tab:hs.kind==="daily"?dailyTab(hs):hs.kind,id:h0}}else if(TABS.some(t=>t[0]==h0))V.tab=h0;
 function mergeGradeBookFromStorage(){try{const z=JSON.parse(localStorage.getItem("mdt2")||"{}");if(z.gradeBook&&(!S.gradeBook||(Number(z.gradeBook.savedAt)||0)>(Number(S.gradeBook.savedAt)||0)))S.gradeBook=z.gradeBook;S.savedAt=Math.max(Number(S.savedAt)||0,Number(S.gradeBook&&S.gradeBook.savedAt)||0)}catch(e){}}
-function save(){if(RO)return;mergeGradeBookFromStorage();S.savedAt=Date.now();clearTimeout(tm);tm=setTimeout(()=>{try{localStorage.setItem("mdt2",JSON.stringify(S));setSv("ok")}catch(e){setSv("err")}},300)}
+function refreshGradeFrames(){document.querySelectorAll('iframe[title="التقييمات التفصيلية"]').forEach(f=>{try{f.contentWindow.postMessage({type:"student-followup:refresh"},location.origin)}catch(e){}})}
+function save(){if(RO)return;mergeGradeBookFromStorage();S.savedAt=Date.now();clearTimeout(tm);tm=setTimeout(()=>{try{localStorage.setItem("mdt2",JSON.stringify(S));setSv("ok");refreshGradeFrames()}catch(e){setSv("err")}},300)}
+window.addEventListener("message",ev=>{
+ if(ev.origin!==location.origin||!ev.data||ev.data.type!=="student-followup:grade-change"||RO)return;
+ const frame=Array.from(document.querySelectorAll('iframe[title="التقييمات التفصيلية"]')).some(f=>f.contentWindow===ev.source);
+ if(!frame)return;
+ const d=ev.data,sh=S.sh.find(x=>x.id===d.sheetId);
+ if(!sh||!(sh.kind==="daily"||sh.kind==="ex")||!Number.isInteger(d.studentIndex)||d.studentIndex<0||d.studentIndex>=S.st.length||!Number.isInteger(d.columnIndex)||d.columnIndex<0||d.columnIndex>=sh.cols.length)return;
+ const col=sh.cols[d.columnIndex],raw=d.value;
+ if(raw!==null&&raw!==""&&!Number.isFinite(Number(raw)))return;
+ const value=raw===null||raw===""?"":Math.max(0,Math.min(Number(col[1])||0,Number(raw)));
+ (sh.v[d.studentIndex]=sh.v[d.studentIndex]||sh.cols.map(()=>""))[d.columnIndex]=value;
+ if(sh.kind==="daily"&&col[0]==="امتحان يومي"&&value!=="")sh.hasExam=true;
+ mergeGradeBookFromStorage();S.savedAt=Date.now();clearTimeout(tm);
+ try{localStorage.setItem("mdt2",JSON.stringify(S));setSv("ok");ev.source.postMessage({type:"student-followup:grade-ack",requestId:d.requestId},location.origin)}
+ catch(e){setSv("err")}
+});
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])),sh_=id=>S.sh.find(s=>s.id==id);
 function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(t._t);t._t=setTimeout(()=>t.style.display="none",5500)}
 function go(tab,id){if(id){const s0=S.sh.find(x=>x.id==id);if(s0&&s0.kind=="mex"&&s0.t)mexT=s0.t}V={tab,id:id||null};try{location.hash=id||tab}catch(e){}render();scrollTo(0,0)}
@@ -139,11 +155,29 @@ function sess(sh){
 }
 
 
+function exercisePicker(sh){
+ const L=S.sh.filter(x=>x.kind==="ex").sort((a,b)=>(a.num||0)-(b.num||0));
+ const selected=L.find(x=>x.id===sh.exerciseRef);
+ let options='<option value="">بدون تمرين مرتبط</option>';
+ L.forEach(x=>{options+='<option value="'+esc(x.id)+'"'+(x.id===sh.exerciseRef?' selected':'')+'>تمرين '+x.num+': '+esc(x.title||"بدون عنوان")+'</option>'});
+ const note=selected
+  ?'<p class="sub">تم اختيار: <b>'+esc("تمرين "+selected.num+" — "+(selected.title||"بدون عنوان"))+'</b>. درجاته تظهر تلقائياً ضمن بطاقات هذه المحاضرة في قسم التقييمات التفصيلية.</p><button class="btn2" onclick="openLectureExercise(\''+sh.id+'\')">فتح تقييم التمرين وإدخال الدرجات</button>'
+  :'<p class="sub">اختاري التمرين الذي تناولتِه في هذه المحاضرة؛ سيظهر تقييمه مرتبطاً بها في قسم الدرجات.</p>';
+ return '<details class="lec" open><summary>اختيار تمرين</summary><label class="fld">التمرين المرتبط بهذه المحاضرة<select onchange="setLectureExercise(\''+sh.id+'\',this.value)" style="width:100%">'+options+'</select></label>'+note+'</details>';
+}
+function setLectureExercise(lectureId,exerciseId){
+ const sh=sh_(lectureId),ex=S.sh.find(x=>x.id===exerciseId&&x.kind==="ex");
+ if(!sh||sh.kind!=="daily"||!(dailyMode(sh)==="practical"||dailyMode(sh)==="both"))return;
+ if(exerciseId&&!ex)return toast("التمرين المحدد غير موجود");
+ if(ex){sh.exerciseRef=ex.id;sh.exerciseNo=ex.num}else{delete sh.exerciseRef;delete sh.exerciseNo}
+ save();render();toast(ex?"تم ربط التمرين بالمحاضرة ✓":"تم إلغاء ربط التمرين");
+}
+function openLectureExercise(lectureId){const sh=sh_(lectureId);if(sh&&sh.exerciseRef)go("ex",sh.exerciseRef)}
 function detailLegacy(sh){const ex=sh.kind=="ex",dy=sh.kind=="daily",k=sh.kind,ce=k=="ce"||k=="mex",qi=S.cal.m.indexOf(sh.mo);
 return `<button class="back" onclick="go('${dy?dailyTab(sh):k}')">← رجوع إلى ${(dy?(dailyMode(sh)==="practical"?"المحاضرات العملية":dailyMode(sh)==="theory"?"المحاضرات النظرية":"المحاضرات العملية والنظرية"):(TABS.find(t=>t[0]==k)||[0,"القائمة"])[1])}</button><h2>${esc(title(sh))}</h2>${dy?"":`<p class="sub">معدل الصف: <b id="av">${stat(sh)[0]}</b> / ${maxOf(sh)}</p>`}
 ${ex?`<label class="fld">اسم التمرين<input value="${esc(sh.title)}" onchange="sh_('${sh.id}').title=this.value;save();render()"></label><label class="fld">تاريخ التقييم (حتى ينسحب للشهر)<input type="date" value="${esc(sh.date||"")}" onchange="sh_('${sh.id}').date=this.value;save()"></label><label class="fld">محتوى التمرين (الخطوات والنقاط الحاكمة)<textarea onchange="sh_('${sh.id}').notes=this.value;save()">${esc(sh.notes||"")}</textarea></label>`:""}
 ${ce?`<label class="fld">اسم الامتحان / الفصل<input value="${esc(sh.title)}" onchange="sh_('${sh.id}').title=this.value;save();render()"></label><label class="fld">التاريخ<input type="date" value="${esc(sh.date||"")}" onchange="${k=="mex"?`setMexDate('${sh.id}',this.value)`:`sh_('${sh.id}').date=this.value;save();render()`}"></label><label class="fld">الدرجة العظمى<input type="number" value="${sh.cols[0][1]}" onchange="sh_('${sh.id}').cols[0][1]=+this.value||10;syncMonth(sh_('${sh.id}').mo);save();render()"></label>`:""}
-${k=="mex"?`<label class="fld">نوع الامتحان<select onchange="setMexType('${sh.id}',this.value)">${Object.entries(MX).map(([t,v])=>`<option value="${t}" ${t==sh.t?"selected":""}>${v[0]}</option>`).join("")}</select></label>`:""}${dy?`<label class="fld">تاريخ المحاضرة<input type="date" value="${esc(sh.title)}" onchange="sh_('${sh.id}').title=this.value;save();render()"></label>`+sess(sh):""}${k=="dm"||k=="month"?`<label class="fld">الشهر<input type="month" value="${esc(sh.mo)}" onchange="setMo('${sh.id}',this.value)"></label>`:""}${k=="dm"?'<p class="sub">تنسحب من حصص الشهر: الغياب يخصم من الحضور والمجاز ما يخصم، والسلوك والمشاركات والمستلزمات معدل درجاتها بالحصص، والامتحانات والواجبات وامتحانات نهاية الفصل (حسب تاريخها). وتكدرين تعدلين أي رقم يدوي.</p>':""}${k=="month"?`<p class="sub">المجموع الشهري = النظري (${sh.cols[0][1]}) + التقييم اليومي (${sh.cols[1][1]}) + معدل التمارين العملية والشفوي (${Math.max(sh.cols[2][1],sh.cols[3][1])} = ${maxOf(sh)}. أي (درجة التمارين + درجة الشفوي) ÷ 2، ثم تُجمع مع النظري واليومي. النجاح ${r1(maxOf(sh)*pass("month"))}.${S.sh.some(x=>x.kind=="mex"&&x.mo==sh.mo)?" درجات النظري والتمارين والشفوي تنزل تلقائياً من تبويب الامتحانات الشهرية، واليومي من التقييم اليومي الشهري.":""}${qi>=0?` الامتحان النظري: ${esc(S.cal.t[qi])||"—"} · الشفوي: ${esc(S.cal.o[qi])||"—"}`:""}</p>`:""}
+${k=="mex"?`<label class="fld">نوع الامتحان<select onchange="setMexType('${sh.id}',this.value)">${Object.entries(MX).map(([t,v])=>`<option value="${t}" ${t==sh.t?"selected":""}>${v[0]}</option>`).join("")}</select></label>`:""}${dy?`<label class="fld">تاريخ المحاضرة<input type="date" value="${esc(sh.title)}" onchange="sh_('${sh.id}').title=this.value;save();render()"></label>`+sess(sh):""}${dy&&(dailyMode(sh)==="practical"||dailyMode(sh)==="both")?exercisePicker(sh):""}${k=="dm"||k=="month"?`<label class="fld">الشهر<input type="month" value="${esc(sh.mo)}" onchange="setMo('${sh.id}',this.value)"></label>`:""}${k=="dm"?'<p class="sub">تنسحب من حصص الشهر: الغياب يخصم من الحضور والمجاز ما يخصم، والسلوك والمشاركات والمستلزمات معدل درجاتها بالحصص، والامتحانات والواجبات وامتحانات نهاية الفصل (حسب تاريخها). وتكدرين تعدلين أي رقم يدوي.</p>':""}${k=="month"?`<p class="sub">المجموع الشهري = النظري (${sh.cols[0][1]}) + التقييم اليومي (${sh.cols[1][1]}) + معدل التمارين العملية والشفوي (${Math.max(sh.cols[2][1],sh.cols[3][1])} = ${maxOf(sh)}. أي (درجة التمارين + درجة الشفوي) ÷ 2، ثم تُجمع مع النظري واليومي. النجاح ${r1(maxOf(sh)*pass("month"))}.${S.sh.some(x=>x.kind=="mex"&&x.mo==sh.mo)?" درجات النظري والتمارين والشفوي تنزل تلقائياً من تبويب الامتحانات الشهرية، واليومي من التقييم اليومي الشهري.":""}${qi>=0?` الامتحان النظري: ${esc(S.cal.t[qi])||"—"} · الشفوي: ${esc(S.cal.o[qi])||"—"}`:""}</p>`:""}
 ${ex||dy?`<details><summary>تعديل فقرات التقييم ودرجاتها</summary><div style="padding:0 12px 10px"><p class="sub">سطر لكل فقرة بصيغة: الاسم|الدرجة</p><textarea id="ce" style="min-height:110px">${sh.cols.map(c=>c.join("|")).join("\n")}</textarea><button onclick="applyCols('${sh.id}')">تطبيق</button></div></details>`:""}
 <div class="tools">${k=="dm"&&!sh.legacyImport?`<button class="btn2" onclick="pullDM('${sh.id}')">⬇ سحب التقييم من الحصص</button>`:""}${k=="month"&&!sh.legacyImport?`<button class="btn2" onclick="pull('${sh.id}')">⬇ سحب التمارين</button>`:""}${k=="month"||k=="dm"?exBtns("main table"):""}<button class="btn3" onclick="clearSheet('${sh.id}')">تفريغ الدرجات</button><button class="btn3" onclick="del('${sh.id}')">حذف الصفحة</button></div>${dy?absBox(sh):""}${ex?labBox(sh):""}${k=="ce"||k=="mex"||k=="month"?missBox(sh):""}${k=="dm"?compNote(sh):""}${qbar(sh)}${dy?dailyEntry(sh)+`<details><summary>عرض الجدول الكامل والتعديل اليدوي</summary>${dtable(sh)}</details>`:table(sh)}${k=="dm"?`<details class="integrated-grades"><summary>التقييمات التفصيلية — الأقسام والأعمدة والدرجات</summary><p class="sub">أُضيف برنامج درجات التقييم اليومي داخل صفحة التقييم اليومي نفسها، مع أدوات الإدخال والنتائج والأعمدة والطباعة والنسخ الاحتياطي.</p><iframe title="التقييمات التفصيلية" src="./grades.html" loading="lazy" style="display:block;width:100%;height:1050px;border:1px solid var(--bd);border-radius:12px;background:var(--bg)"></iframe></details>`:""}${k=="month"?legacyBreakdownHtml(sh):""}`}
 
