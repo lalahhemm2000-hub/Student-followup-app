@@ -1062,7 +1062,7 @@ function detailedMonthCode(A,sc){
  if(ord>=0&&S.cal&&Array.isArray(S.cal.m)&&valid(S.cal.m[ord]))return S.cal.m[ord];
  const bookCodes=[...new Set((A&&A.secs||[]).map(x=>{const q=[x.mo,x.month,x.assessmentMonth,x.date,x.name,x.title].filter(Boolean).join(" ").match(/20\d{2}-(0[1-9]|1[0-2])/);return q?q[0]:""}).filter(Boolean))];
  if(bookCodes.length===1)return bookCodes[0];
- const appCodes=[...new Set((S.sh||[]).filter(x=>["mex","month","dm"].includes(x.kind)).map(x=>x.mo).filter(valid))];
+ const appCodes=[...new Set((S.sh||[]).map(x=>["mex","month","dm"].includes(x.kind)?x.mo:(x.kind==="daily"?String(x.title||"").slice(0,7):"")).filter(valid))];
  if(appCodes.length===1)return appCodes[0];
  const configured=(S.cal&&Array.isArray(S.cal.m)?S.cal.m:[]).filter(valid);
  return configured.length===1?configured[0]:"";
