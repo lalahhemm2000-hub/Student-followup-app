@@ -451,15 +451,35 @@ async function inspectRemoteBackup(){
   const both=lectures.filter(x=>(x.mode||"both")==="both").length;
   const savedAt=Number(state.savedAt)||Number(payload.updatedAt)||0;
   const lectureNames=lectures.slice(0,10).map((x,i)=>(i+1)+". "+(x.title||"محاضرة بدون عنوان")+(x.date?" · "+x.date:"")).join("\n");
+  const savedSnapshots=(bundle.snapshots||[]).map((snap,index)=>{
+   try{
+    const snapState=JSON.parse(snap.d||"{}");
+    const all=Array.isArray(snapState.sh)?snapState.sh:[];
+    const ds=all.filter(x=>x&&x.kind==="daily");
+    const count=m=>ds.filter(x=>(x.mode||"both")===m).length;
+    return {index:index+1,at:Number(snap.at)||0,label:String(snap.label||"نسخة داخلية"),students:(snapState.st||[]).length,total:ds.length,practical:count("practical"),theory:count("theory"),both:count("both"),names:ds.slice(0,8).map((x,i)=>(i+1)+". "+(x.title||"محاضرة بدون عنوان")+(x.date?" · "+x.date:""))};
+   }catch(e){return {index:index+1,label:String(snap.label||"نسخة داخلية"),error:true}}
+  });
   const lines=[
    "✓ تم فحص النسخة دون تعديلها.",
    "تاريخ حفظها: "+(savedAt?new Date(savedAt).toLocaleString("ar-IQ"):"غير مسجل"),
    "عدد الطالبات: "+((state.st||[]).length),
    "عدد المحاضرات: "+lectures.length,
    "عملية: "+practical+" | نظرية: "+theory+" | مشتركة: "+both,
-   "النسخ الداخلية المحفوظة معها: "+((bundle.snapshots||[]).length)
+   "النسخ الداخلية المحفوظة معها: "+savedSnapshots.length
   ];
   if(lectureNames)lines.push("عناوين المحاضرات الأولى:\n"+lectureNames);
+  if(savedSnapshots.length){
+   lines.push("تفاصيل النسخ الداخلية:");
+   savedSnapshots.forEach(x=>{
+    lines.push("النسخة "+x.index+" — "+x.label+(x.at?" · "+new Date(x.at).toLocaleString("ar-IQ"):""));
+    if(x.error)lines.push("تعذر قراءة محتواها.");
+    else{
+     lines.push("الطالبات: "+x.students+" | المحاضرات: "+x.total+" (عملية "+x.practical+" · نظرية "+x.theory+" · مشتركة "+x.both+")");
+     if(x.names.length)lines.push("العناوين:\n"+x.names.join("\n"));
+    }
+   });
+  }
   lines.push("لم يتم تنزيل البيانات إلى هذا الجهاز أو استبدالها.");
   if(out)out.textContent=lines.join("\n");
   sfSyncStatus("اكتمل فحص النسخة للقراءة فقط. لم تتم أي كتابة على GitHub.");
