@@ -51,6 +51,30 @@ select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--
 .ce small{color:var(--mu)}
 .ce input[type=number]{width:70px}
 #pt{display:none}
+
+.linked-meta{background:var(--hd);border-radius:10px;padding:10px;margin:8px 0;font-size:13px;line-height:1.7}
+.linked-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px;margin-top:10px}
+.linked-student{border:1px solid var(--bd);border-radius:13px;background:var(--card);padding:10px;min-width:0;box-shadow:0 2px 8px #00000008}
+.linked-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-weight:700;margin-bottom:8px}
+.linked-head .linked-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.linked-att{font-size:11px;color:var(--mu);font-weight:500}
+.linked-grade{margin:8px 0}
+.linked-label{text-align:center;font-size:12px;font-weight:700;margin-bottom:3px}
+.linked-controls{display:grid;grid-template-columns:1fr 58px 1fr;gap:5px;align-items:center}
+.linked-controls button{padding:4px 2px;border:1px solid var(--bd);border-radius:8px;background:var(--hd);color:var(--tx);font-size:17px;line-height:1.25}
+.linked-controls button:disabled,.linked-controls input:disabled{opacity:.5}
+.linked-controls input{width:100%;padding:5px 2px;text-align:center;font-weight:800;border:0;background:var(--hd);border-radius:7px}
+.linked-controls input.high{background:#dff5e8;color:#14753b}
+.linked-controls input.mid{background:#fff0c2;color:#815a00}
+.linked-controls input.low{background:#fde1e1;color:#a21d1d}
+.linked-controls input.empty{background:var(--hd);color:var(--mu)}
+.linked-max{text-align:center;color:var(--mu);font-size:11px;margin-top:2px}
+.linked-sep{font-size:12px;font-weight:800;color:var(--pr);border-top:1px dashed var(--bd);padding-top:7px;margin-top:8px}
+.linked-total{display:flex;justify-content:space-between;align-items:center;background:var(--hd);padding:7px 9px;border-radius:9px;margin-top:9px;font-size:13px}
+.linked-total b{color:var(--pr);font-size:15px}
+.linked-empty{padding:16px;text-align:center;color:var(--mu);background:var(--hd);border-radius:10px}
+@media(max-width:480px){.linked-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.linked-student{padding:7px}.linked-head{font-size:12px}.linked-controls{grid-template-columns:1fr 52px 1fr;gap:3px}.linked-controls button{font-size:15px}}
+@media(max-width:340px){.linked-grid{grid-template-columns:1fr}}
 @media print{
 :root:not([data-nothing]),:root[data-theme="dark"]{--bg:#fff;--card:#fff;--tx:#000;--bd:#999;--hd:#eee;--ok:#000;--mu:#444;--badbg:#fff;--bad:#000}
 .tabs,.secbar,.nmrow,.bar,.x,#add,.noprint{display:none!important}
@@ -68,7 +92,7 @@ h1{display:none}
 <div class="card noprint" id="wn" hidden style="margin-bottom:8px;border-color:var(--bad)">تُحفظ هذه الأقسام داخل بيانات التطبيق، وتدخل ضمن النسخة الاحتياطية والمزامنة المشفّرة.</div>
 <div class="secbar" id="sb"></div>
 <div class="nmrow"><input type="text" id="sn" placeholder="اسم القسم"><button class="btn" id="ds" title="حذف القسم">حذف القسم</button></div>
-<div class="tabs"><button data-t="e" class="on">الإدخال</button><button data-t="r">الدرجات</button><button data-t="s">الأعمدة</button></div>
+<div class="tabs"><button data-t="e" class="on">الإدخال</button><button data-t="r">الدرجات</button><button data-t="s">الأعمدة</button><button data-t="l">المحاضرات</button></div>
 <div id="pt"></div>
 
 <div id="te" class="card">
@@ -90,6 +114,13 @@ h1{display:none}
 <div class="bar"><button class="btn p" id="ac">+ إضافة عمود</button><button class="btn" id="bk">نسخ احتياطي</button><button class="btn" id="rs">استرجاع</button><span class="st" id="bm"></span></div>
 <p class="mu">لكل عمود: العنوان، ونوعه، والعدد الكلي (عدد المحاضرات أو المرات أو أعلى مجموع)، ودرجته. <b>عدد</b>: الدرجة = الدرجة × القيمة ÷ العدد الكلي. <b>غياب</b>: الدرجة = الدرجة × (العدد الكلي − الغيابات) ÷ العدد الكلي. <b>تابع للحضور</b>: يأخذ نسبة أول عمود غياب تلقائياً بدون إدخال. المجموع النهائي يُحوَّل دائماً إلى الرقم أعلاه.</p>
 </div>
+<div id="tl" class="card" hidden>
+  <div class="secbar" id="lm"></div>
+  <label class="mu" style="display:block">المحاضرة<select id="ll" style="width:100%;margin-top:5px"></select></label>
+  <div id="lmeta" class="linked-meta"></div>
+  <div id="lcards" class="linked-grid"></div>
+  <p class="mu">هذه البطاقات مرتبطة مباشرة بدرجات المحاضرات والتمرين المختار. أي تعديل هنا يُحفظ في سجل المحاضرة نفسه ويظهر في مكانه الأصلي.</p>
+</div>
 </div>
 <script>
 var NAMES=(function(){try{var m=JSON.parse(localStorage.getItem("mdt2")||"{}");if(Array.isArray(m.st)&&m.st.length)return m.st.slice()}catch(e){}return ["طالبة 01","طالبة 02","طالبة 03","طالبة 04","طالبة 05","طالبة 06","طالبة 07","طالبة 08","طالبة 09","طالبة 10","طالبة 11","طالبة 12","طالبة 13","طالبة 14","طالبة 15","طالبة 16","طالبة 17","طالبة 18","طالبة 19","طالبة 20","طالبة 21","طالبة 22","طالبة 23","طالبة 24","طالبة 25","طالبة 26","طالبة 27","طالبة 28","طالبة 29","طالبة 30","طالبة 31","طالبة 32","طالبة 33"]})();
@@ -105,7 +136,7 @@ function migrate(o){
     return {cur:0,secs:[{id:"s1",name:FIRST,target:20,cols:cols,stu:o.stu.map(function(s){return {n:s.n,x:s.x,v:{c1:s.a,c4:s.p,c5:s.e}}})}]};}
   return null;
 }
-var A=readEmbeddedState(),store=null,timer=null,tab="e",showHint=false;
+var A=readEmbeddedState(),store=null,timer=null,tab="e",showHint=false,linkedMode="practical",linkedLectureId="",linkedOverrides={},linkedRequest=0;
 var $=function(i){return document.getElementById(i)};
 function sec(){return A.secs[A.cur]}
 function num(v){return v===""||v===null||v===undefined||isNaN(+v)?null:+v}
@@ -146,6 +177,85 @@ function save(){
 }
 function mk(tag,txt,cls){var e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e}
 function th(tr,t){tr.appendChild(mk("th",t))}
+
+function safeLinkedText(v){return String(v??"").replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function linkedMain(){return readMainState()}
+function linkedCurrent(sheet,i,j,row){
+  var key=sheet.id+"|"+i+"|"+j;
+  if(Object.prototype.hasOwnProperty.call(linkedOverrides,key))return linkedOverrides[key];
+  return row&&row[j]!==undefined&&row[j]!==null?row[j]:"";
+}
+function linkedSet(sheetId,i,j,raw){
+  if(window.parent===window)return;
+  var m=linkedMain(),sh=(m.sh||[]).find(function(x){return x.id===sheetId});
+  if(!sh||!Array.isArray(sh.cols)||!sh.cols[j]||!Number.isInteger(i)||i<0||i>=(m.st||[]).length)return;
+  var value=raw===""?null:Number(raw),max=Number(sh.cols[j][1])||0;
+  if(value!==null&&!Number.isFinite(value))return;
+  if(value!==null)value=Math.max(0,Math.min(max,Math.round(value*100)/100));
+  var key=sheetId+"|"+i+"|"+j;
+  linkedOverrides[key]=value===null?"":value;
+  linkedRequest++;
+  window.parent.postMessage({type:"student-followup:grade-change",sheetId:sheetId,studentIndex:i,columnIndex:j,value:value,requestId:linkedRequest},location.origin);
+  buildLinked();
+}
+function linkedStep(sheetId,i,j,delta){
+  var m=linkedMain(),sh=(m.sh||[]).find(function(x){return x.id===sheetId});
+  if(!sh||!sh.cols[j])return;
+  var row=(sh.v||{})[i]||[],v=linkedCurrent(sh,i,j,row),n=v===""?0:Number(v);
+  if(v===""&&delta<0)return;
+  linkedSet(sheetId,i,j,Math.max(0,Math.min(Number(sh.cols[j][1])||0,n+delta)));
+}
+function linkedGradeRow(sheet,j,i,label){
+  var r=(sheet.v||{})[i]||[],v=linkedCurrent(sheet,i,j,r),max=Number((sheet.cols[j]||[])[1])||0;
+  var n=v===""?null:Number(v),ratio=n===null||!max?0:n/max;
+  var cls=n===null?"empty":ratio>=.8?"high":ratio>=.5?"mid":"low";
+  var disabled=window.parent===window?"disabled":"";
+  var sid=safeLinkedText(sheet.id),value=n===null?"":safeLinkedText(n);
+  return '<div class="linked-grade"><div class="linked-label">'+safeLinkedText(label)+'</div><div class="linked-controls"><button type="button" '+disabled+' aria-label="إنقاص الدرجة" onclick="linkedStep(\\''+sid+'\\','+i+','+j+',-0.5)">−</button><input type="number" inputmode="decimal" min="0" max="'+max+'" step="0.5" class="'+cls+'" value="'+value+'" '+disabled+' onchange="linkedSet(\\''+sid+'\\','+i+','+j+',this.value)"><button type="button" '+disabled+' aria-label="زيادة الدرجة" onclick="linkedStep(\\''+sid+'\\','+i+','+j+',0.5)">+</button></div><div class="linked-max">من '+max+'</div></div>';
+}
+function linkedStudentCard(main,lecture,exercise,name,i){
+  var rows=[],total=0,maximum=0,filled=0;
+  function collect(sheet){
+    if(!sheet||!Array.isArray(sheet.cols))return;
+    sheet.cols.forEach(function(c,j){
+      var r=(sheet.v||{})[i]||[],v=linkedCurrent(sheet,i,j,r),mx=Number(c[1])||0;
+      rows.push(linkedGradeRow(sheet,j,i,c[0]));
+      if(v!==""&&Number.isFinite(Number(v))){total+=Number(v);filled++}
+      maximum+=mx;
+    });
+  }
+  collect(lecture);
+  if(exercise){rows.push('<div class="linked-sep">درجات التمرين '+safeLinkedText("رقم "+exercise.num+" — "+(exercise.title||""))+'</div>');collect(exercise)}
+  var att=(lecture.att||{})[i],attText=att==="a"?"غائبة":att==="e"?"مجازة":att==="p"?"حاضرة":"";
+  var sum=filled?String(Math.round(total*100)/100):"—";
+  var pct=filled&&maximum?Math.round(total/maximum*100):"—";
+  return '<article class="linked-student"><div class="linked-head"><span class="linked-name">'+(i+1)+'. '+safeLinkedText(name)+'</span><span class="linked-att">'+attText+'</span></div>'+(rows.join("")||'<div class="linked-empty">لا توجد فقرات تقييم في هذه المحاضرة</div>')+'<div class="linked-total"><span>المجموع</span><b>'+sum+' / '+maximum+'</b><span>'+pct+(pct==="—"?"":"%")+'</span></div></article>';
+}
+function chooseLinkedMode(mode){linkedMode=mode;linkedLectureId="";buildLinked()}
+function buildLinked(){
+  var main=linkedMain(),all=Array.isArray(main.sh)?main.sh:[];
+  var modes=[["practical","العملية"],["theory","النظرية"],["both","المشتركة"]];
+  $("lm").innerHTML=modes.map(function(m){return '<button type="button" class="chip '+(linkedMode===m[0]?"on":"")+'" onclick="chooseLinkedMode(\\''+m[0]+'\\')">'+m[1]+'</button>'}).join("");
+  var list=all.filter(function(x){return x.kind==="daily"&&(x.mode||"both")===linkedMode}).sort(function(a,b){return String(b.title||"").localeCompare(String(a.title||""))});
+  if(!list.some(function(x){return x.id===linkedLectureId}))linkedLectureId=list.length?list[0].id:"";
+  $("ll").innerHTML=list.map(function(x){var ex=all.find(function(y){return y.id===x.exerciseRef});return '<option value="'+safeLinkedText(x.id)+'" '+(x.id===linkedLectureId?"selected":"")+'>'+safeLinkedText(x.title||"محاضرة بدون تاريخ")+(ex?" — تمرين "+ex.num:"")+'</option>'}).join("");
+  $("ll").onchange=function(){linkedLectureId=$("ll").value;buildLinked()};
+  var lecture=list.find(function(x){return x.id===linkedLectureId});
+  if(!lecture){$("lmeta").textContent="لا توجد محاضرات في هذا القسم بعد. أضيفي محاضرة من تبويبها، وستظهر هنا تلقائياً."; $("lcards").innerHTML="";return}
+  var exercise=all.find(function(x){return x.id===lecture.exerciseRef&&x.kind==="ex"})||null;
+  $("lmeta").innerHTML='<b>'+safeLinkedText(lecture.title||"محاضرة بدون تاريخ")+'</b>'+(exercise?'<br>التمرين المرتبط: '+safeLinkedText("تمرين "+exercise.num+" — "+(exercise.title||"")):'<br>لا يوجد تمرين مرتبط')+'<br>عدد الطالبات: '+((main.st||[]).length);
+  var roster=Array.isArray(main.st)?main.st:NAMES;
+  $("lcards").innerHTML=roster.map(function(name,i){return linkedStudentCard(main,lecture,exercise,name,i)}).join("");
+}
+window.addEventListener("message",function(e){
+  if(e.origin!==location.origin||!e.data)return;
+  if(e.data.type==="student-followup:refresh"){if(tab==="l")buildLinked();return}
+  if(e.data.type==="student-followup:grade-ack"){
+    var id=e.data.requestId;
+    Object.keys(linkedOverrides).forEach(function(k){if(k.endsWith("|"+id))delete linkedOverrides[k]});
+    if(tab==="l")buildLinked();
+  }
+});
 
 function buildBar(){
   var sb=$("sb");sb.innerHTML="";
@@ -290,9 +400,9 @@ function doPrint(){
   try{window.print()}catch(e){$("cm").textContent="الطباعة غير متاحة هنا"}
 }
 function show(t){
-  tab=t;["e","r","s"].forEach(function(k){$("t"+k).hidden=(k!==t)});
+  tab=t;["e","r","s","l"].forEach(function(k){$("t"+k).hidden=(k!==t)});
   document.querySelectorAll(".tabs button").forEach(function(b){b.classList.toggle("on",b.dataset.t===t)});
-  if(t==="e")buildEntry();if(t==="r"){buildRes();buildFinal()}if(t==="s")buildCols();
+  if(t==="e")buildEntry();if(t==="r"){buildRes();buildFinal()}if(t==="s")buildCols();if(t==="l")buildLinked();
 }
 function all(){buildBar();show(tab)}
 document.querySelectorAll(".tabs button").forEach(function(b){b.onclick=function(){show(b.dataset.t)}});
