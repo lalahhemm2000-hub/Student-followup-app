@@ -172,7 +172,7 @@ function setLectureExercise(lectureId,exerciseId){
  if(ex){sh.exerciseRef=ex.id;sh.exerciseNo=ex.num;sh.exn=String(ex.num)}else{delete sh.exerciseRef;delete sh.exerciseNo;delete sh.exn}
  save();render();toast(ex?"تم ربط التمرين بالمحاضرة ✓":"تم إلغاء ربط التمرين");
 }
-function openLectureExercise(lectureId){const sh=sh_(lectureId);if(sh&&sh.exerciseRef)go("ex",sh.exerciseRef)}
+function openLectureExercise(lectureId){const sh=sh_(lectureId);if(!sh)return;const ex=S.sh.find(x=>x.id===sh.exerciseRef&&x.kind==="ex")||S.sh.find(x=>x.kind==="ex"&&String(x.num)===String(sh.exn||"").trim());if(ex)go("ex",ex.id)}
 function detailLegacy(sh){const ex=sh.kind=="ex",dy=sh.kind=="daily",k=sh.kind,ce=k=="ce"||k=="mex",qi=S.cal.m.indexOf(sh.mo);
 return `<button class="back" onclick="go('${dy?dailyTab(sh):k}')">← رجوع إلى ${(dy?(dailyMode(sh)==="practical"?"المحاضرات العملية":dailyMode(sh)==="theory"?"المحاضرات النظرية":"المحاضرات العملية والنظرية"):(TABS.find(t=>t[0]==k)||[0,"القائمة"])[1])}</button><h2>${esc(title(sh))}</h2>${dy?"":`<p class="sub">معدل الصف: <b id="av">${stat(sh)[0]}</b> / ${maxOf(sh)}</p>`}
 ${ex?`<label class="fld">اسم التمرين<input value="${esc(sh.title)}" onchange="sh_('${sh.id}').title=this.value;save();render()"></label><label class="fld">تاريخ التقييم (حتى ينسحب للشهر)<input type="date" value="${esc(sh.date||"")}" onchange="sh_('${sh.id}').date=this.value;save()"></label><label class="fld">محتوى التمرين (الخطوات والنقاط الحاكمة)<textarea onchange="sh_('${sh.id}').notes=this.value;save()">${esc(sh.notes||"")}</textarea></label>`:""}
