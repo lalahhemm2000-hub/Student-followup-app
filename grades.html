@@ -284,7 +284,7 @@ function buildLinked(){
 }
 window.addEventListener("message",function(e){
   if(e.origin!==location.origin||!e.data)return;
-  if(e.data.type==="student-followup:refresh"){if(tab==="l")buildLinked();return}
+  if(e.data.type==="student-followup:refresh"){var latest=readMainState();if(latest.gradeBook&&Array.isArray(latest.gradeBook.secs)){A=migrate(latest.gradeBook);syncRoster()}if(tab==="l")buildLinked();else all();return}
   if(e.data.type==="student-followup:grade-ack"){
     var id=e.data.requestId,key=linkedPendingRequests[id];
     if(key)delete linkedOverrides[key];
@@ -498,7 +498,7 @@ function writeEmbeddedState(book){
   var main=readMainState();
   if(main&&Array.isArray(main.sh)){
     main.gradeBook=book;main.savedAt=Math.max(Number(main.savedAt)||0,Number(book.savedAt)||Date.now());
-    var raw=JSON.stringify(main);localStorage.setItem("mdt2",raw);queueEmbeddedBackup(raw);
+    var raw=JSON.stringify(main);localStorage.setItem("mdt2",raw);queueEmbeddedBackup(raw);if(window.parent!==window){try{window.parent.postMessage({type:"student-followup:gradebook-change",savedAt:book.savedAt||Date.now()},location.origin)}catch(e){}}
   }
   else localStorage.setItem("grades2",JSON.stringify(book));
 }
