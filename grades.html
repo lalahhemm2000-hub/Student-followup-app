@@ -254,7 +254,7 @@ function buildLinked(){
     return x.kind===linkedMode;
   }).sort(function(a,b){return linkedRecordTitle(b).localeCompare(linkedRecordTitle(a),"ar")});
   var search=String($("ls").value||"").trim().toLowerCase();
-  if(search)list=list.filter(function(x){return linkedRecordTitle(x).toLowerCase().indexOf(search)>=0});
+  if(search)list=list.filter(function(x){return linkedRecordTitle(x).toLowerCase().indexOf(search)>=0||(x.cols||[]).some(function(c){return String(c[0]||"").toLowerCase().indexOf(search)>=0})});
   if(!list.some(function(x){return x.id===linkedLectureId}))linkedLectureId=list.length?list[0].id:"";
   $("ll").innerHTML=list.map(function(x){
     var label=linkedRecordTitle(x);
