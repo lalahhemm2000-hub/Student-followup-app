@@ -380,12 +380,6 @@ function syncDerivedForSheet(sh){
   if(d)pullDM(d.id,1);
   return;
  }
- if(sh.kind==="ex"){
-  const mo=String(sh.date||"").slice(0,7),m=S.sh.find(x=>x.kind==="month"&&x.mo===mo);
-  if(!mo||!m)return;
-  const E=S.sh.filter(x=>x.kind==="ex"&&(x.date||"").startsWith(mo));
-  S.st.forEach((_,i)=>{const vals=E.map(x=>tot(x,i)).filter(x=>x!=null);if(vals.length){const r=m.v[i]=m.v[i]||m.cols.map(()=>"");r[2]=r1(vals.reduce((a,b)=>a+b,0)/vals.length)}});
- }
 }
 const nz=t=>String(t).replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[\u064B-\u065F]/g,"").trim();
 function who(t){t=(t||"").trim();if(!t){toast("اكتبي اسم الطالبة");return -1}let i=S.st.indexOf(t);if(i>=0)return i;const m=S.st.map((n,k)=>[n,k]).filter(([n])=>nz(n).includes(nz(t)));if(m.length==1)return m[0][1];toast(m.length?"الاسم يشبه أكثر من طالبة، اكتبيه كامل":"ما لكيت هذا الاسم");return -1}
