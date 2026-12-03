@@ -219,7 +219,7 @@ function linkedStudentCard(main,primary,extra,name,i,readOnly){
   function collect(sheet){
     if(!sheet||!Array.isArray(sheet.cols))return;
     sheet.cols.forEach(function(c,j){
-      var r=(sheet.v||{})[i]||[],v=linkedCurrent(sheet,j,i,r),mx=Number(c[1])||0;
+      var r=(sheet.v||{})[i]||[],v=linkedCurrent(sheet,i,j,r),mx=Number(c[1])||0;
       rows.push(linkedGradeRow(sheet,j,i,c[0],readOnly));
       if(v!==""&&Number.isFinite(Number(v))){total+=Number(v);filled++}
       maximum+=mx;
