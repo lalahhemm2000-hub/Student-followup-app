@@ -146,7 +146,7 @@ function sess(sh){
   const value=esc(sh[key]||"");
   return area?'<label class="fld">'+label+'<textarea onchange="'+change+'">'+value+'</textarea></label>':'<label class="fld">'+label+'<input value="'+value+'" onchange="'+change+'"></label>';
  };
- const practical=f("taken","محتوى الجزء العملي",1)+f("plan","خطة الجزء العملي",1)+f("exn","رقم التمرين العملي (إن وجد)",0)+f("snotes","ملاحظات الجزء العملي",0);
+ const practical=f("taken","محتوى الجزء العملي",1)+f("plan","خطة الجزء العملي",1)+f("snotes","ملاحظات الجزء العملي",0);
  const theory=f("theoryTaken","محتوى الجزء النظري",1)+f("theoryPlan","خطة الجزء النظري",1)+f("theoryNotes","ملاحظات الجزء النظري",0);
  const exam=sh.cols.some(c=>c[0]==="امتحان يومي")?examBox(sh):"";
  if(dailyMode(sh)==="practical")return "<h3>الجزء العملي</h3>"+practical;
@@ -157,9 +157,9 @@ function sess(sh){
 
 function exercisePicker(sh){
  const L=S.sh.filter(x=>x.kind==="ex").sort((a,b)=>(a.num||0)-(b.num||0));
- const selected=L.find(x=>x.id===sh.exerciseRef);
+ const selected=L.find(x=>x.id===sh.exerciseRef)||L.find(x=>String(x.num)===String(sh.exn||'').trim());
  let options='<option value="">بدون تمرين مرتبط</option>';
- L.forEach(x=>{options+='<option value="'+esc(x.id)+'"'+(x.id===sh.exerciseRef?' selected':'')+'>تمرين '+x.num+': '+esc(x.title||"بدون عنوان")+'</option>'});
+ L.forEach(x=>{options+='<option value="'+esc(x.id)+'"'+(x.id===sh.exerciseRef||(!sh.exerciseRef&&String(x.num)===String(sh.exn||'').trim())?' selected':'')+'>تمرين '+x.num+': '+esc(x.title||"بدون عنوان")+'</option>'});
  const note=selected
   ?'<p class="sub">تم اختيار: <b>'+esc("تمرين "+selected.num+" — "+(selected.title||"بدون عنوان"))+'</b>. درجاته تظهر تلقائياً ضمن بطاقات هذه المحاضرة في قسم التقييمات التفصيلية.</p><button class="btn2" onclick="openLectureExercise(\''+sh.id+'\')">فتح تقييم التمرين وإدخال الدرجات</button>'
   :'<p class="sub">اختاري التمرين الذي تناولتِه في هذه المحاضرة؛ سيظهر تقييمه مرتبطاً بها في قسم الدرجات.</p>';
@@ -169,7 +169,7 @@ function setLectureExercise(lectureId,exerciseId){
  const sh=sh_(lectureId),ex=S.sh.find(x=>x.id===exerciseId&&x.kind==="ex");
  if(!sh||sh.kind!=="daily"||!(dailyMode(sh)==="practical"||dailyMode(sh)==="both"))return;
  if(exerciseId&&!ex)return toast("التمرين المحدد غير موجود");
- if(ex){sh.exerciseRef=ex.id;sh.exerciseNo=ex.num}else{delete sh.exerciseRef;delete sh.exerciseNo}
+ if(ex){sh.exerciseRef=ex.id;sh.exerciseNo=ex.num;sh.exn=String(ex.num)}else{delete sh.exerciseRef;delete sh.exerciseNo;delete sh.exn}
  save();render();toast(ex?"تم ربط التمرين بالمحاضرة ✓":"تم إلغاء ربط التمرين");
 }
 function openLectureExercise(lectureId){const sh=sh_(lectureId);if(sh&&sh.exerciseRef)go("ex",sh.exerciseRef)}
