@@ -338,7 +338,7 @@ return h+pdfWorkbookDetailsSection()}
 function pdfWorkbookDetailsSection(){
  const rec=S.workbookGradeRecord;
  if(!rec||!Array.isArray(rec.sheets)||!rec.sheets.length)return "";
- let h='<details class="lec"><summary>تفاصيل السجل الأصلي — التبويبات الستة</summary><p class="sub">نسخة محفوظة من بيانات ملف Excel المستورد. هذه الدرجات تبقى سجلاً مرجعياً مستقلاً عن التقييمات الجديدة التي تُدخلينها في التطبيق.</p>';
+ let h='<details class="lec"><summary>تفاصيل السجل الأصلي — التبويبات الستة</summary><p class="sub">نسخة مرجعية من ملف Excel الأصلي للتدقيق. الدرجات موزعة أيضاً داخل أقسام التقييمات التفصيلية، وتُحتسب درجة العملي والنتيجة النهائية تلقائياً من الأقسام المرتبطة.</p>';
  rec.sheets.forEach(sh=>{
   h+='<details class="lec"><summary>'+esc(sh.name)+'</summary><div class="wrap"><table><thead><tr>'+sh.headers.map(x=>'<th>'+esc(String(x))+'</th>').join('')+'</tr></thead><tbody>';
   sh.rows.forEach(row=>{h+='<tr>'+row.map(v=>'<td>'+(v===null||v===""?"—":esc(String(v)))+'</td>').join('')+'</tr>'});
@@ -429,6 +429,162 @@ function delLab(id){if(pd!=id){pd=id;return toast("اضغطي حذف مرة ثا
 function untrash(id){const t=S.trash.find(x=>x.id==id);if(!t)return;if(t.type=="sh"){if(!S.sh.some(s=>s.id==t.obj.id))S.sh.push(t.obj)}else if(t.type=="st")restoreSt(t.obj);else S[t.k].push(t.obj);S.trash=S.trash.filter(x=>x.id!=id);PD.push("t_"+id);save();render();toast("تم الاسترجاع")}
 function renSt(i,v){v=v.trim();if(!v)return render();const o=S.st[i];S.st[i]=v;S.lab.forEach(e=>{if(e.nm==o)e.nm=v});["par","weak"].forEach(k=>S[k].forEach(r=>{if(r.nm==o)r.nm=v}));save();toast("تم تعديل الاسم")}
 function addSt(){const v=$("#newst").value.trim();if(!v)return toast("اكتبي الاسم");S.st.push(v);save();render()}
+
+function importWorkbookGradeSections(main,record,previousNames,newNames){
+ const norm=v=>String(v??"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[\u064B-\u065F]/g,"").replace(/\s+/g," ").trim();
+ const getSheet=name=>{
+  const sh=(record.sheets||[]).find(x=>x.name===name);
+  if(!sh||!Array.isArray(sh.headers)||!Array.isArray(sh.rows)||sh.rows.length!==newNames.length)throw new Error("تبويب "+name+" مفقود أو لا يحتوي سجلات الطالبات الـ33.");
+  const ni=sh.headers.findIndex(h=>norm(h)==="الاسم");
+  if(ni<0)throw new Error("تعذر العثور على عمود أسماء الطالبات في تبويب "+name+".");
+  sh.rows.forEach((r,i)=>{if(!Array.isArray(r)||r.length!==sh.headers.length||String(r[ni]??"").trim()!==String(newNames[i]).trim())throw new Error("ترتيب أسماء الطالبات مختلف في تبويب "+name+" عند التسلسل "+(i+1)+". أوقفت التوزيع لحماية الدرجات.")});
+  return sh;
+ };
+ const col=(sh,test,label)=>{
+  const i=sh.headers.findIndex(h=>test(norm(h)));
+  if(i<0)throw new Error("العمود «"+label+"» غير موجود في تبويب "+sh.name+".");
+  return i;
+ };
+ const number=(row,index,max,label,required)=>{
+  const raw=row[index];
+  if(raw===null||raw===undefined||raw===""){if(required)throw new Error("درجة "+label+" ناقصة؛ أوقفت التوزيع حتى لا تُحسب نتيجة غير مكتملة.");return null}
+  const n=Number(raw);
+  if(!Number.isFinite(n)||n<0||n>max)throw new Error("قيمة "+label+" خارج المجال الصحيح (0–"+max+").");
+  return n;
+ };
+ const daily=getSheet("اليومي"),work=getSheet("بطاقة العمل"),oral=getSheet("الشفوي"),practical=getSheet("درجة العملي"),theory=getSheet("النظري"),finalSheet=getSheet("النتيجة النهائية");
+ const d={absence:col(daily,h=>h.includes("غيابات"),"الغيابات"),participation:col(daily,h=>h.includes("مشاركات")&&h.includes("8"),"المشاركات /8"),exam:col(daily,h=>h.includes("مجموع الامتحان")&&h.includes("28"),"مجموع الامتحان /28")};
+ const exCols=Array.from({length:9},(_,i)=>col(work,h=>h.startsWith("التمرين "+(i+1)+" "),"التمرين "+(i+1)));
+ const o={discussion:col(oral,h=>h.includes("المناقشه"),"المناقشة"),steps:col(oral,h=>h.includes("خطوات العمل"),"خطوات العمل"),uniform:col(oral,h=>h.includes("بدله العمل"),"بدلة العمل"),time:col(oral,h=>h.includes("الزمن المخصص"),"الزمن المخصص"),affiliate:col(oral,h=>h.includes("منتسبه")&&h.includes("شفوي")&&h.includes("50"),"شفوي المنتسبات /50")};
+ const t={normal:col(theory,h=>h.includes("النظري التحريري")&&h.includes("40"),"النظري التحريري /40"),affiliate:col(theory,h=>h.includes("منتسبه")&&h.includes("نظري")&&h.includes("50"),"نظري المنتسبات /50")};
+ const p={work:col(practical,h=>h.includes("بطاقة العمل")&&h.includes("20"),"بطاقة العمل /20"),oral:col(practical,h=>h.includes("الشفوي")&&h.includes("20"),"الشفوي /20"),total:col(practical,h=>h.includes("درجة العملي")&&h.includes("40"),"درجة العملي /40")};
+ const f={daily:col(finalSheet,h=>h.includes("التقييم اليومي")&&h.includes("20"),"التقييم اليومي /20"),practical:col(finalSheet,h=>h.includes("درجة العملي")&&h.includes("40"),"درجة العملي /40"),theory:col(finalSheet,h=>h==="النظري /40","النظري /40"),affiliateOral:col(finalSheet,h=>h.includes("منتسبه")&&h.includes("شفوي"),"شفوي المنتسبات /50"),affiliateTheory:col(finalSheet,h=>h.includes("منتسبه")&&h.includes("نظري"),"نظري المنتسبات /50"),total:col(finalSheet,h=>h.includes("النتيجه النهائيه"),"النتيجة النهائية /100")};
+ const affiliateFlags=[],dailyRows=[],exerciseRows=[],oralRows=[],theoryRows=[];
+ const round=v=>Math.round(v);
+ for(let i=0;i<newNames.length;i++){
+  const dr=daily.rows[i],er=work.rows[i],or=oral.rows[i],tr=theory.rows[i],pr=practical.rows[i],fr=finalSheet.rows[i];
+  const absence=number(dr,d.absence,10,"الغيابات للطالبة "+newNames[i],true);
+  const participation=number(dr,d.participation,8,"المشاركات للطالبة "+newNames[i],true);
+  const exam=number(dr,d.exam,28,"مجموع الامتحانات للطالبة "+newNames[i],true);
+  const ex=exCols.map((j,n)=>number(er,j,40,"التمرين "+(n+1)+" للطالبة "+newNames[i],true));
+  const oralParts=[number(or,o.discussion,15,"المناقشة للطالبة "+newNames[i],false),number(or,o.steps,15,"خطوات العمل للطالبة "+newNames[i],false),number(or,o.uniform,5,"بدلة العمل للطالبة "+newNames[i],false),number(or,o.time,5,"الزمن للطالبة "+newNames[i],false)];
+  const affO=number(or,o.affiliate,50,"شفوي المنتسبة للطالبة "+newNames[i],false);
+  const normalTheory=number(tr,t.normal,40,"النظري للطالبة "+newNames[i],false);
+  const affT=number(tr,t.affiliate,50,"نظري المنتسبة للطالبة "+newNames[i],false);
+  const affiliate=affO!==null||affT!==null;
+  affiliateFlags.push(affiliate);
+  if(affiliate){
+   if(affO===null||affT===null)throw new Error("بيانات المنتسبة "+newNames[i]+" غير مكتملة في الشفوي أو النظري.");
+   const got=number(fr,f.total,100,"النتيجة النهائية للمنتسبة "+newNames[i],true);
+   if(round(affO+affT)!==round(got))throw new Error("نتيجة المنتسبة لا تتطابق مع الشفوي والنظري للطالبة "+newNames[i]+".");
+  }else{
+   if(ex.some(v=>v===null)||oralParts.some(v=>v===null)||normalTheory===null)throw new Error("بعض درجات الطالبة "+newNames[i]+" ناقصة في بطاقة العمل أو الشفوي أو النظري.");
+   const daily20=round(12*(10-absence)/10+4*participation/8+4*exam/28);
+   const work20=round(ex.reduce((a,b)=>a+b,0)/360*20);
+   const oral20=round(oralParts.reduce((a,b)=>a+b,0)/40*20);
+   const practical40=work20+oral20;
+   const expectedFinal=daily20+practical40+normalTheory;
+   if(round(number(fr,f.daily,20,"اليومي النهائي للطالبة "+newNames[i],true))!==daily20||
+      round(number(fr,f.practical,40,"العملي النهائي للطالبة "+newNames[i],true))!==practical40||
+      round(number(fr,f.theory,40,"النظري النهائي للطالبة "+newNames[i],true))!==round(normalTheory)||
+      round(number(fr,f.total,100,"النتيجة النهائية للطالبة "+newNames[i],true))!==expectedFinal||
+      round(number(pr,p.total,40,"درجة العملي للطالبة "+newNames[i],true))!==practical40||
+      round(number(pr,p.work,20,"بطاقة العمل للطالبة "+newNames[i],true))!==work20||
+      round(number(pr,p.oral,20,"الشفوي للطالبة "+newNames[i],true))!==oral20){
+     throw new Error("مجاميع اليومي أو العملي أو النهائي لا تتطابق مع درجات الطالبة "+newNames[i]+". أوقفت التوزيع حتى لا تتغير نتائجها.");
+   }
+  }
+  dailyRows.push({absence,participation,exam});
+  exerciseRows.push(ex);
+  oralRows.push({parts:oralParts,affiliate:affO});
+  theoryRows.push({normal:normalTheory,affiliate:affT});
+ }
+ let book=main.gradeBook&&Array.isArray(main.gradeBook.secs)?main.gradeBook:null;
+ if(!book){
+  try{
+   const old=JSON.parse(localStorage.getItem("grades2")||localStorage.getItem("grades")||"null");
+   if(old&&Array.isArray(old.secs))book=old;
+   else if(old&&Array.isArray(old.stu)&&old.set){
+    const c=old.set,cols=[{id:"c1",t:"الحضور",ty:"a",d:c.lec,p:4},{id:"c2",t:"السلوك",ty:"f",d:c.lec,p:4},{id:"c3",t:"جلب الكتاب",ty:"f",d:c.lec,p:4},{id:"c4",t:"المشاركات الصفية",ty:"n",d:c.part,p:4},{id:"c5",t:"الامتحان اليومي",ty:"n",d:c.exams*c.max,p:4}];
+    if(!c.books)cols.splice(2,1);
+    book={cur:0,secs:[{id:"s1",name:"اليومي — امتحان الشهر الأول",target:20,cols:cols,stu:old.stu.map(s=>({n:s.n,x:!!s.x,v:{c1:s.a,c4:s.p,c5:s.e}}))}]};
+   }
+  }catch(e){}
+ }
+ if(!book)book={cur:0,secs:[]};
+ if(!Array.isArray(book.secs))book.secs=[];
+ const rename=new Map((previousNames||[]).map((n,i)=>[n,newNames[i]]));
+ book.secs.forEach(sec=>{
+  const prior=Array.isArray(sec.stu)?sec.stu:[];
+  const byName=new Map();
+  prior.forEach((student,i)=>{
+   const target=rename.get(student.n)||(newNames.includes(student.n)?student.n:(prior.length===newNames.length?newNames[i]:null));
+   if(target&&!byName.has(target))byName.set(target,student);
+  });
+  sec.stu=newNames.map((name,i)=>{
+   const old=byName.get(name)||(prior.length===newNames.length?prior[i]:null);
+   return old?Object.assign({},old,{n:name}):{n:name,x:false,v:{}};
+  });
+  if(sec.alt===undefined&&(String(sec.name||"").includes("بطاقة العمل")||String(sec.name||"").includes("التمارين")))sec.alt=40;
+ });
+ const makeSection=(key,name,target,cols,alt)=>{
+  let sec=book.secs.find(x=>x.importKey===key);
+  if(!sec){
+   let id="wb_import_"+key,n=2;
+   while(book.secs.some(x=>x.id===id))id="wb_import_"+key+"_"+n++;
+   sec={id,name,target,cols:[],stu:[],importKey:key};
+   book.secs.push(sec);
+  }
+  sec.name=name;sec.target=target;sec.cols=cols.map(x=>Object.assign({},x));sec.importKey=key;
+  if(alt!==undefined)sec.alt=alt;else delete sec.alt;
+  return sec;
+ };
+ const dailySec=makeSection("daily","اليومي — السجل المستورد",20,[
+  {id:"wb_d_abs",t:"الغيابات",ty:"a",d:10,p:4},
+  {id:"wb_d_beh",t:"السلوك",ty:"f",d:10,p:4},
+  {id:"wb_d_book",t:"جلب الكتاب",ty:"f",d:10,p:4},
+  {id:"wb_d_part",t:"المشاركات الصفية",ty:"n",d:8,p:4},
+  {id:"wb_d_exam",t:"الامتحان اليومي",ty:"n",d:28,p:4}
+ ]);
+ const exerciseCols=Array.from({length:9},(_,i)=>({id:"wb_ex_"+(i+1),t:"التمرين "+(i+1),ty:"n",d:40,p:40}));
+ const exerciseSec=makeSection("exercise","بطاقة العمل — السجل المستورد",20,exerciseCols,40);
+ const oralSec=makeSection("oral","الشفوي — السجل المستورد",20,[
+  {id:"wb_o_disc",t:"المناقشة",ty:"n",d:15,p:15},
+  {id:"wb_o_steps",t:"خطوات العمل",ty:"n",d:15,p:15},
+  {id:"wb_o_uniform",t:"بدلة العمل",ty:"n",d:5,p:5},
+  {id:"wb_o_time",t:"الزمن المخصص",ty:"n",d:5,p:5},
+  {id:"wb_o_aff",t:"شفوي المنتسبات /50",ty:"n",d:50,p:50,xo:true}
+ ]);
+ const practicalSec=makeSection("practical","درجة العملي — السجل المستورد",40,[
+  {id:"wb_p_work",t:"بطاقة العمل /20",ty:"l",ref:exerciseSec.id,p:20},
+  {id:"wb_p_oral",t:"الشفوي /20",ty:"l",ref:oralSec.id,p:20}
+ ]);
+ const theorySec=makeSection("theory","النظري التحريري — السجل المستورد",40,[
+  {id:"wb_t_normal",t:"النظري التحريري /40",ty:"n",d:40,p:40},
+  {id:"wb_t_aff",t:"نظري المنتسبات /50",ty:"n",d:50,p:50,xo:true}
+ ]);
+ const finalSec=makeSection("final","النتيجة النهائية — السجل المستورد",100,[
+  {id:"wb_f_daily",t:"التقييم اليومي /20",ty:"l",ref:dailySec.id,p:20},
+  {id:"wb_f_practical",t:"درجة العملي /40",ty:"l",ref:practicalSec.id,p:40},
+  {id:"wb_f_theory",t:"النظري /40",ty:"l",ref:theorySec.id,p:40},
+  {id:"wb_f_aff_oral",t:"شفوي المنتسبات /50",ty:"l",ref:oralSec.id,p:50,xo:true},
+  {id:"wb_f_aff_theory",t:"نظري المنتسبات /50",ty:"l",ref:theorySec.id,p:50,xo:true}
+ ]);
+ const fill=(sec,values,flags)=>{sec.stu=newNames.map((name,i)=>({n:name,x:!!flags[i],v:values[i]}))};
+ fill(dailySec,dailyRows.map(r=>({wb_d_abs:r.absence,wb_d_part:r.participation,wb_d_exam:r.exam})),newNames.map(()=>false));
+ fill(exerciseSec,exerciseRows.map(r=>Object.fromEntries(r.map((v,i)=>["wb_ex_"+(i+1),v===null?"":v]))),affiliateFlags);
+ fill(oralSec,oralRows.map(r=>({wb_o_disc:r.parts[0]===null?"":r.parts[0],wb_o_steps:r.parts[1]===null?"":r.parts[1],wb_o_uniform:r.parts[2]===null?"":r.parts[2],wb_o_time:r.parts[3]===null?"":r.parts[3],wb_o_aff:r.affiliate===null?"":r.affiliate})),affiliateFlags);
+ fill(practicalSec,newNames.map(()=>({})),affiliateFlags);
+ fill(theorySec,theoryRows.map(r=>({wb_t_normal:r.normal===null?"":r.normal,wb_t_aff:r.affiliate===null?"":r.affiliate})),affiliateFlags);
+ fill(finalSec,newNames.map(()=>({})),affiliateFlags);
+ book.cur=book.secs.findIndex(x=>x.id===finalSec.id);
+ if(book.cur<0)book.cur=0;
+ book.savedAt=Date.now();
+ book.importedWorkbook={at:Date.now(),rowCount:newNames.length,sheets:record.sheets.map(x=>x.name),verified:true};
+ main.gradeBook=book;
+ return {sectionCount:6,students:newNames.length,verified:true};
+}
+
 async function importOriginalRosterFile(file){
  if(!file)return;
  if(RO){toast("اخرجي من وضع الأرشيف أولاً");return}
@@ -444,13 +600,17 @@ async function importOriginalRosterFile(file){
   const workbookRecord=wm?JSON.parse(wm[1]):null;
   if(names.length!==33||new Set(names).size!==33||rows.length!==33||!rows.every((r,i)=>Array.isArray(r)&&r.length===9&&typeof r[0]==="string"&&(r[0]===names[i]||(i===7&&names[i].startsWith(r[0]+" ")))&&r.slice(1).every(v=>v===null||(typeof v==="number"&&Number.isFinite(v)&&v>=0))))throw new Error("الملف لا يحتوي قائمة أصلية مكتملة ومتطابقة من 33 طالبة.");
   if(workbookRecord&&(!Array.isArray(workbookRecord.sheets)||workbookRecord.sheets.length!==6||!workbookRecord.sheets.every(sh=>typeof sh.name==="string"&&Array.isArray(sh.headers)&&sh.headers.length>0&&Array.isArray(sh.rows)&&sh.rows.length===33&&sh.rows.every(row=>Array.isArray(row)&&row.length===sh.headers.length&&row.every(v=>v===null||typeof v==="string"||(typeof v==="number"&&Number.isFinite(v)))))))throw new Error("تفاصيل السجل غير مكتملة أو لا تطابق بنية التبويبات الستة.");
+  if(!workbookRecord)throw new Error("ملف الاستيراد لا يحتوي التبويبات الستة اللازمة لتوزيع الدرجات.");
   if(!Array.isArray(S.st)||S.st.length!==33)throw new Error("عدد الطالبات في التطبيق ليس 33؛ أوقفت الاستيراد حتى لا تختلط الدرجات.");
-  if(!confirm("تم التحقق من 33 اسماً و33 سجل درجات. سيُستبدل كشف الدرجات المرفق وتُحدّث أسماء الطالبات بحسب ترتيبهن، مع الإبقاء على درجات التمارين والتقييمات الحالية في صفوفها. متابعة؟"))return;
+  if(!confirm("تم التحقق من 33 طالبة وتطابق المجاميع الأصلية. سيُوزّع الملف تلقائياً إلى ستة أقسام داخل التقييمات التفصيلية: اليومي، بطاقة العمل، الشفوي، درجة العملي، النظري، والنتيجة النهائية. ستُضاف أقسام مخصصة للسجل المستورد مع الحفاظ على الأقسام والدرجات الحالية دون استبدالها. متابعة؟"))return;
   const next=JSON.parse(JSON.stringify(S));
+  const previousNames=next.st.slice();
   const nameMap=new Map(next.st.map((name,i)=>[name,names[i]]));
   next.st=names.slice();
   next.pdfResults=rows.map((r,i)=>({name:names[i],absence:r[1],participation:r[2],dailyExamTotal:r[3],exerciseTotal:r[4],oralRaw:r[5],theory:r[6],affiliateOral:r[7],affiliateTheory:r[8]}));
-  if(workbookRecord)next.workbookGradeRecord=workbookRecord;
+  const importSummary=importWorkbookGradeSections(next,workbookRecord,previousNames,names);
+  next.workbookGradeRecord=workbookRecord;
+  next.workbookImportSummary=importSummary;
   ["par","weak"].forEach(k=>(next[k]||[]).forEach(x=>{if(nameMap.has(x.nm))x.nm=nameMap.get(x.nm)}));
   (next.lab||[]).forEach(x=>{if(nameMap.has(x.nm))x.nm=nameMap.get(x.nm)});
   next.savedAt=Date.now();
@@ -462,7 +622,7 @@ async function importOriginalRosterFile(file){
   storeMainState(migrated);
   S=migrated;
   render();
-  toast("تم استيراد الأسماء وكشف الدرجات وحفظ نسخة احتياطية ✓");
+  toast("تم توزيع الدرجات على 6 أقسام وحفظ نسخة احتياطية ✓");
  }catch(e){
   toast("لم يكتمل الاستيراد: "+(e&&e.message?e.message:"خطأ في قراءة الملف"));
  }
@@ -487,9 +647,9 @@ async function downloadCurrentExcel(){mergeGradeBookFromStorage();return deliver
 function useSnap(at){const x=snaps().find(a=>a.at==at);if(!x)return;snap("قبل الاسترجاع");S=mig(JSON.parse(x.d));save();go("st");toast("تم الاسترجاع من النسخة")}
 function stPage(){const sn=snaps().reverse();return `<h2>الطالبات والحفظ والنسخ</h2><p class="sub">الدرجات تنحفظ تلقائياً على هذا الجهاز والمتصفح. خذي نسخة احتياطية قبل تغيير الجهاز أو المتصفح. الاستيراد يتعرف تلقائياً على النسخة القديمة ويحوّل درجاتها إلى صفحات الدرجات والنتائج هنا.</p>
 <details><summary>استعادة الأسماء الأصلية وكشف الدرجات من الملف الخاص</summary><div style="padding:0 12px 10px">
-<p class="sub">اختاري ملف HTML الخاص بسجل الدرجات الذي جهزته لك، ثم سيُقرأ على هذا الجهاز فقط. لا تُرفع الأسماء أو الدرجات إلى مستودع GitHub العام.</p>
+<p class="sub">اختاري ملف HTML الخاص بسجل الدرجات. سيُطابق النظام أسماء الطالبات ثم يوزّع الدرجات تلقائياً على أقسام اليومي وبطاقة العمل والشفوي والعملي والنظري والنتيجة النهائية داخل التقييمات التفصيلية.</p>
 <label class="btn btn2">اختيار ملف سجل الدرجات<input type="file" accept=".html,text/html" hidden onchange="importOriginalRosterFile(this.files[0]);this.value=''"></label>
-<p class="sub">يُستورد كشف النتيجة مع تفاصيل التبويبات الستة، وتُحفظ نسخة احتياطية محلية قبل الاستبدال. تبقى بيانات السجل المستورد منفصلة عن التقييمات الجديدة.</p>
+<p class="sub">تُنشأ أقسام مخصصة للسجل المستورد دون حذف درجاتك أو أقسامك الموجودة. درجة العملي والنتيجة النهائية ترتبطان بالأقسام السابقة وتُحسبان تلقائياً. تُحفظ نسخة احتياطية قبل التغيير.</p>
 </div></details>
 <details><summary>مزامنة مشفّرة بين الموبايلات (GitHub)</summary><div style="padding:0 12px 10px">
 <p class="sub">تُحفظ النسخة المشفّرة داخل مستودع GitHub خاص مستقل مخصص للخزنة. أنشئي مستودعاً خاصاً باسم student-followup-vault، وفعّلي README حتى يكون فرع main موجوداً. لا تستخدمي مستودع التطبيق العام أو المستودع الذي يحتوي ملفاتك وبياناتك الأصلية.</p><p class="sub">أدخلي رمزاً محدوداً بهذا المستودع فقط وكلمة تشفير قوية نفسها على كل جهاز. تُشفّر البيانات قبل رفعها، والمزامنة تحتاج اتصالاً بالإنترنت.</p>
