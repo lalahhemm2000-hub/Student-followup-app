@@ -83,6 +83,85 @@ o.sh.forEach(s=>{if(s.kind=="month"&&s.cols.length==4){const nv={};Object.keys(s
 if(s.kind=="daily"){const nm=s.cols.map(c=>c[0]),ov=s.v,nv={};s.cols=cp(COLS.daily);Object.keys(ov).forEach(i=>{const r=ov[i]||[],x=(s.x||{})[i]||{},row=s.cols.map(c=>{const j=nm.indexOf(c[0]);return j>=0?(r[j]??""):""});["b","p","s"].forEach((k,n)=>{if(x[k]&&row[n]==="")row[n]=0});nv[i]=row});s.v=nv;delete s.x}});
 if(!o.sh.some(s=>s.id=="ann"))o.sh.push({id:"ann",kind:"ann",title:"السجل السنوي",cols:[["نصف السنة — نظري",40],["نصف السنة — شفوي",60],["الامتحان الوزاري النهائي",100]],v:{}});o.ver=6}o.trash=o.trash||[];o.info=o.info||{school:"إعدادية شهداء المدينة المهنية للبنات",teacher:"ليلى هاشم حاتم / عُلا لفتة ضيدان",subject:"تدريب عملي",cls:"سادس / أجهزة طبية",year:"2026-2027"};
 if(!(o.ver>=8)){o.sh.forEach(s=>{const d=s.kind=="ex"&&EXD[s.num];if(d&&s.cols.length==6&&s.cols.every((c,j)=>c[1]==[10,9,6,9,3,3][j])){s.cols=d.cols.map(x=>[x[0],x[1]]);if(!s.notes)s.notes=d.notes;if(!s.title)s.title=d.title}});o.ver=8}if(!(o.ver>=9)){o.sh.forEach(s=>{if(s.kind=="daily"){const j=s.cols.findIndex(c=>c[0]=="امتحان يومي");if(j>=0&&Object.values(s.v).some(r=>r&&r[j]!==""&&r[j]!=null))s.hasExam=true}});o.ver=9}if(!(o.ver>=10)){o.sh.forEach(s=>{if(s.kind=="daily"){s.cols.forEach((c,j)=>{if((c[0]=="واجب بيتي"||c[0]=="امتحان يومي")&&c[1]==10){c[1]=4;Object.keys(s.v).forEach(i=>{const x=s.v[i]&&s.v[i][j];if(x!==""&&x!=null)s.v[i][j]=Math.round(+x*4)/10})}})}});o.ver=10}if(!(o.ver>=11)){const tm=new Date().toISOString().slice(0,7);o.sh.forEach(s=>{if(s.kind=="ce"){s.kind="mex";s.t="d";s.mo=(s.date||"").slice(0,7)||tm}else if(s.kind=="mex"&&s.t=="p"){s.t="e";s.title=String(s.title).replace("العملي","التمارين")}else if(s.kind=="mex"&&s.t=="w"){s.title=String(s.title).replace("التحريري","النظري")}});o.ver=11;o._mig11=1}if(!(o.ver>=12)){o.sh.forEach(s=>{if(s.id=="ann"&&s.cols.length==2){const nv={};Object.keys(s.v).forEach(i=>{const r=s.v[i]||[],a=r[0],h=a===""||a==null?null:+a;nv[i]=[h==null?"":Math.round(h*6)/10,h==null?"":Math.round(h*4)/10,r[1]??""]});s.cols=[["نصف السنة — شفوي",60],["نصف السنة — تحريري",40],["الامتحان الوزاري النهائي",100]];s.v=nv}});o.ver=12}if(!(o.ver>=13)){if(String((o.info||{}).cls||"").includes("ثالث")&&String((o.info||{}).cls||"").includes("طبية"))o.info.cls="سادس / أجهزة طبية";o.ver=13}if(!(o.ver>=14)){o.sh.forEach(s=>{if(s.kind==="month"){const oldCols=s.cols||[],nv={};Object.keys(s.v||{}).forEach(i=>{const r=s.v[i]||[];let th="",dy="",ex="",or="";const names=oldCols.map(c=>String(c[0]||""));const find=(words)=>{const j=names.findIndex(n=>words.some(w=>n.includes(w)));return j<0?"":(r[j]??"")};if(oldCols.length>=4){th=find(["نظري","التحريري"]);dy=find(["اليومي","التقييم اليومي"]);ex=find(["التمارين","بطاقة العمل"]);or=find(["الشفوي"]);if(th==="")th=r[0]??"";if(dy==="")dy=r[1]??"";if(ex==="")ex=r[2]??"";if(or==="")or=r[3]??""}else{th=r[0]??"";ex=r[1]??"";or=r[2]??"";const d=o.sh.find(x=>x.kind==="dm"&&x.mo===s.mo);if(d){const dr=d.v&&d.v[i],val=dr&&dr.some(x=>x!==""&&x!=null)?dr.reduce((a,x)=>a+(x===""||x==null?0:+x),0):null;dy=val==null?"":Math.round(val*10)/10}}nv[i]=[th,dy,ex,or]});s.cols=cp(COLS.month);s.v=nv;if(!s.mo){const mt=(s.title||"").match(/\d{4}-\d{2}/);if(mt)s.mo=mt[0]}}if(s.id==="ann"&&s.cols&&s.cols.length>=2){const c0=String(s.cols[0][0]||""),c1=String(s.cols[1][0]||"");if(c0.includes("شفوي")&&c1.includes("تحريري")){s.cols=[["نصف السنة — نظري",40],["نصف السنة — شفوي",60],["الامتحان الوزاري النهائي",100]];Object.keys(s.v||{}).forEach(i=>{const r=s.v[i]||[];s.v[i]=[r[1]??"",r[0]??"",r[2]??""]})}}});o.ver=14}o.pdfResults=Array.isArray(o.pdfResults)&&o.pdfResults.length===33?o.pdfResults:initialPdfResults();o.rules=o.rules||cp(DR);o.rules.pass=Object.assign({},DR.pass,o.rules.pass);o.rules.cols=Object.assign(cp(DR.cols),o.rules.cols);o.rules.cols.month=cp(COLS.month);o.archives=o.archives||[];o.legacyImports=o.legacyImports||[];return o}
+
+/* Durable local recovery copy: IndexedDB survives app code/service-worker updates. */
+const SF_LOCAL_DB="student-followup-local-backup-v1";
+let sfLocalDbPromise=null,sfLocalBackupQueue=Promise.resolve();
+function sfOpenLocalDb(){
+ if(!("indexedDB" in window))return Promise.resolve(null);
+ if(sfLocalDbPromise)return sfLocalDbPromise;
+ sfLocalDbPromise=new Promise((resolve,reject)=>{
+  const req=indexedDB.open(SF_LOCAL_DB,1);
+  req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains("records"))db.createObjectStore("records",{keyPath:"id"})};
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error||new Error("تعذر فتح النسخة المحلية"));
+ });
+ sfLocalDbPromise=sfLocalDbPromise.catch(e=>{sfLocalDbPromise=null;throw e});
+ return sfLocalDbPromise;
+}
+function sfWriteLocalBackup(raw){
+ return sfOpenLocalDb().then(db=>{
+  if(!db)return false;
+  let stamp=0;try{const o=JSON.parse(raw);stamp=Math.max(Number(o.savedAt)||0,Number(o.gradeBook&&o.gradeBook.savedAt)||0)}catch(e){}
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction("records","readwrite"),store=tx.objectStore("records");
+   let wrote=false;const get=store.get("latest");
+   get.onsuccess=()=>{
+    const old=get.result;
+    if(!old||(Number(old.savedAt)||0)<=stamp){store.put({id:"latest",savedAt:stamp,data:raw});wrote=true}
+   };
+   tx.oncomplete=()=>resolve(wrote);
+   tx.onerror=()=>reject(tx.error||new Error("تعذر حفظ نسخة الاسترداد"));
+   tx.onabort=()=>reject(tx.error||new Error("أُلغي حفظ نسخة الاسترداد"));
+  });
+ });
+}
+function sfQueueLocalBackup(raw){
+ sfLocalBackupQueue=sfLocalBackupQueue.catch(()=>false).then(()=>sfWriteLocalBackup(raw));
+ return sfLocalBackupQueue;
+}
+function storeMainState(state){
+ const raw=JSON.stringify(state);
+ localStorage.setItem("mdt2",raw);
+ sfQueueLocalBackup(raw).catch(()=>{});
+ return raw;
+}
+function sfReadLocalBackup(){
+ return sfOpenLocalDb().then(db=>{
+  if(!db)return null;
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction("records","readonly"),req=tx.objectStore("records").get("latest");
+   req.onsuccess=()=>resolve(req.result||null);
+   req.onerror=()=>reject(req.error||new Error("تعذر قراءة نسخة الاسترداد"));
+  });
+ });
+}
+async function recoverLocalState(){
+ if(RO)return;
+ const bootState=S,bootSavedAt=Number(S.savedAt)||0;
+ let raw=null,valid=false;
+ try{
+  raw=localStorage.getItem("mdt2");
+  if(raw){const current=JSON.parse(raw);valid=!!(current&&Array.isArray(current.st)&&Array.isArray(current.sh))}
+ }catch(e){}
+ if(valid){sfQueueLocalBackup(raw).catch(()=>{});return}
+ try{
+  const backup=await sfReadLocalBackup();
+  if(!backup||!backup.data)return;
+  if(S!==bootState||(Number(S.savedAt)||0)!==bootSavedAt)return;
+  const latest=localStorage.getItem("mdt2");
+  if(latest){try{const now=JSON.parse(latest);if(now&&Array.isArray(now.st)&&Array.isArray(now.sh))return}catch(e){}}
+  const recovered=JSON.parse(backup.data);
+  if(!recovered||!Array.isArray(recovered.st)||!Array.isArray(recovered.sh))return;
+  S=mig(recovered);
+  const restored=JSON.stringify(S);
+  localStorage.setItem("mdt2",restored);
+  await sfQueueLocalBackup(restored);
+  render();setSv("ok");
+  toast("تم استرداد البيانات من النسخة المحلية الاحتياطية ✓");
+ }catch(e){setSv("err");toast("تعذر استرداد النسخة المحلية تلقائياً؛ لا تمسحي بيانات التطبيق")}
+}
+
 function load(){try{const raw=localStorage.getItem("mdt2"),o=JSON.parse(raw);if(o&&o.sh){if(!(o.ver>=10)){try{localStorage.setItem("mdt2_pre10",raw)}catch(e){}}return mig(o)}}catch(e){}let st=NAMES;try{const o=JSON.parse(localStorage.getItem("mdt1"));if(o&&o.st)st=o.st}catch(e){}
 const sh=[];for(let n=1;n<=29;n++)sh.push(mk("ex",EXN[n]||"",0,{num:n,id:"ex"+n}));return mig({st,lec:[],par:[],weak:[],ver:5,sh,legacyImports:[]})}
 let S=load(),V={tab:"home",id:null},tm,pd=null;
@@ -91,7 +170,7 @@ const dailyTab=s=>({practical:"dpr",theory:"dth",both:"dboth"}[dailyMode(s)]||"d
 const h0=(location.hash||"").slice(1);if(S.sh.some(s=>s.id==h0)){const hs=S.sh.find(s=>s.id==h0);V={tab:hs.kind==="daily"?dailyTab(hs):hs.kind,id:h0}}else if(TABS.some(t=>t[0]==h0))V.tab=h0;
 function mergeGradeBookFromStorage(){try{const z=JSON.parse(localStorage.getItem("mdt2")||"{}");if(z.gradeBook&&(!S.gradeBook||(Number(z.gradeBook.savedAt)||0)>(Number(S.gradeBook.savedAt)||0)))S.gradeBook=z.gradeBook;S.savedAt=Math.max(Number(S.savedAt)||0,Number(S.gradeBook&&S.gradeBook.savedAt)||0)}catch(e){}}
 function refreshGradeFrames(){document.querySelectorAll('iframe[title="التقييمات التفصيلية"]').forEach(f=>{try{f.contentWindow.postMessage({type:"student-followup:refresh"},location.origin)}catch(e){}})}
-function save(){if(RO)return;mergeGradeBookFromStorage();S.savedAt=Date.now();clearTimeout(tm);tm=setTimeout(()=>{try{localStorage.setItem("mdt2",JSON.stringify(S));setSv("ok");refreshGradeFrames()}catch(e){setSv("err")}},300)}
+function save(){if(RO)return;mergeGradeBookFromStorage();S.savedAt=Date.now();clearTimeout(tm);tm=setTimeout(()=>{try{storeMainState(S);setSv("ok");refreshGradeFrames()}catch(e){setSv("err")}},300)}
 window.addEventListener("message",ev=>{
  if(ev.origin!==location.origin||!ev.data||ev.data.type!=="student-followup:grade-change"||RO)return;
  const frame=Array.from(document.querySelectorAll('iframe[title="التقييمات التفصيلية"]')).some(f=>f.contentWindow===ev.source);
@@ -104,7 +183,7 @@ window.addEventListener("message",ev=>{
  (sh.v[d.studentIndex]=sh.v[d.studentIndex]||sh.cols.map(()=>""))[d.columnIndex]=value;
  if(sh.kind==="daily"&&col[0]==="امتحان يومي"&&value!=="")sh.hasExam=true;
  mergeGradeBookFromStorage();S.savedAt=Date.now();clearTimeout(tm);
- try{localStorage.setItem("mdt2",JSON.stringify(S));setSv("ok");ev.source.postMessage({type:"student-followup:grade-ack",requestId:d.requestId},location.origin)}
+ try{storeMainState(S);setSv("ok");ev.source.postMessage({type:"student-followup:grade-ack",requestId:d.requestId},location.origin)}
  catch(e){setSv("err")}
 });
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])),sh_=id=>S.sh.find(s=>s.id==id);
@@ -355,7 +434,7 @@ async function importOriginalRosterFile(file){
   backupList.push({at:Date.now(),label:"قبل استيراد الأسماء وكشف الدرجات الأصلي",d:JSON.stringify(S)});
   while(backupList.length>8)backupList.shift();
   localStorage.setItem("mdt2_snaps",JSON.stringify(backupList));
-  localStorage.setItem("mdt2",JSON.stringify(migrated));
+  storeMainState(migrated);
   S=migrated;
   render();
   toast("تم استيراد الأسماء وكشف الدرجات وحفظ نسخة احتياطية ✓");
@@ -439,7 +518,7 @@ function sfApplyBundle(bundle){
  const before=snaps();
  before.push({at:Date.now(),label:"قبل الاستعادة من GitHub",d:JSON.stringify(S)});
  S=mig(bundle.state);
- try{localStorage.setItem("mdt2",JSON.stringify(S))}catch(e){throw new Error("مساحة التخزين في هذا الجهاز غير كافية")}
+ try{storeMainState(S)}catch(e){throw new Error("مساحة التخزين في هذا الجهاز غير كافية")}
  Object.entries(bundle.archives||{}).forEach(([id,raw])=>{try{localStorage.setItem("mdt2_arch_"+id,raw)}catch(e){}});
  const combined=[...(bundle.snapshots||[]),before[before.length-1]].slice(-8);
  try{localStorage.setItem("mdt2_snaps",JSON.stringify(combined))}catch(e){}
@@ -543,7 +622,7 @@ async function syncNow(){
   if(!remoteFile.r.ok&&remoteFile.r.status!==404)throw new Error("تعذر قراءة النسخة من GitHub ("+remoteFile.r.status+").");
   const localBundle=sfCollectBundle(),localTime=Number(localBundle.state.savedAt)||0;
   if(remoteFile.r.status===404){
-   if(!S.savedAt){S.savedAt=Date.now();localStorage.setItem("mdt2",JSON.stringify(S))}
+   if(!S.savedAt){S.savedAt=Date.now();storeMainState(S)}
    const fresh=sfCollectBundle(),encrypted=await sfEncryptBundle(fresh,password);
    await sfWriteEncrypted(fileUrl,token,encrypted,null);
    sfSyncStatus("✓ رُفعت أول نسخة مشفّرة إلى المستودع الخاص.");
@@ -585,8 +664,8 @@ async function syncNow(){
 }
 
 function schedSync(){}
-addEventListener("pagehide",()=>{if(RO)return;try{mergeGradeBookFromStorage();localStorage.setItem("mdt2",JSON.stringify(S))}catch(e){}});
-document.addEventListener("visibilitychange",()=>{if(document.hidden&&!RO){try{mergeGradeBookFromStorage();localStorage.setItem("mdt2",JSON.stringify(S))}catch(e){}}});
+addEventListener("pagehide",()=>{if(RO)return;try{mergeGradeBookFromStorage();storeMainState(S)}catch(e){}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&!RO){try{mergeGradeBookFromStorage();storeMainState(S)}catch(e){}}});
 const exBtns=sel=>`<div class="nopr add"><button class="btn2" onclick="exportDoc('${sel}')">⬇ ملف للطباعة</button><button class="btn2" onclick="exportCSV('${sel}')">📊 تصدير Excel / CSV</button><button class="btn2" onclick="window.print()">🖨 طباعة</button></div>`;
 function csvQuote(v){const x=String(v??"").replace(/\r?\n/g," ");return /[",\n\r]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}
 function downloadBlob(filename, blob){try{const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename; a.rel="noopener";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);return true}catch(e){return false}}
@@ -643,7 +722,7 @@ function ceFinal(){const C=S.sh.filter(s=>s.kind=="ce").sort((a,b)=>(a.date||"")
 let h=`<h3 style="margin:16px 0 4px">النتيجة النهائية لالامتحانات الشهرية</h3><p class="sub">مجموع كل الامتحانات الشهرية. الغائبة بدون درجة تنحسب صفر لين تعيد.</p>${exBtns("#cef")}<div class="wrap" id="cef"><table><tr><th>ت</th><th>الطالبة</th>${C.map(c=>`<th style="cursor:pointer;color:var(--pr)" onclick="go('ce','${c.id}')">${esc(c.title)}<br>(${maxOf(c)})</th>`).join("")}<th>المجموع (${mx})</th><th>النسبة</th><th>النتيجة</th></tr>`;
 S.st.forEach((n,i)=>{const v=C.map(c=>tot(c,i)),any=v.some(x=>x!=null),full=v.every(x=>x!=null),sm=r1(v.reduce((a,x)=>a+(x||0),0)),p=any?r1(sm/mx*100):null;
 h+=`<tr><td>${i+1}</td><td class="nm">${esc(n)}</td>${C.map((c,j)=>`<td>${v[j]??((c.miss||{})[i]&&!c.miss[i].done?'<span class="no">إعادة</span>':"")}</td>`).join("")}<td class="tot">${any?sm:""}</td><td>${p==null?"":p+"%"}</td><td>${p==null?"":!full?'<span class="mu">غير مكتمل</span>':p>=pass("fin")*100?'<span class="ok">ناجح</span>':'<span class="no">راسب</span>'}</td></tr>`});return h+"</table></div>"}
-async function saveNow(){if(RO)return toast("أنتِ بوضع القراءة (أرشيف)");S.savedAt=Date.now();try{localStorage.setItem("mdt2",JSON.stringify(S));clearTimeout(tm);setSv("ok");const t=new Date().toLocaleTimeString("ar-IQ",{hour:"2-digit",minute:"2-digit"});toast("تم الحفظ على هذا الجهاز ✓ "+t)}catch(e){setSv("err");toast("تعذر الحفظ على الجهاز، نزّلي نسخة احتياطية")}}
+async function saveNow(){if(RO)return toast("أنتِ بوضع القراءة (أرشيف)");S.savedAt=Date.now();try{storeMainState(S);await sfLocalBackupQueue.catch(()=>false);clearTimeout(tm);setSv("ok");const t=new Date().toLocaleTimeString("ar-IQ",{hour:"2-digit",minute:"2-digit"});toast("تم الحفظ على هذا الجهاز ✓ "+t)}catch(e){setSv("err");toast("تعذر الحفظ على الجهاز، نزّلي نسخة احتياطية")}}
 function complete(sh,i){const r=sh.v[i];if(!r)return false;return sh.cols.every((c,j)=>r[j]!==""&&r[j]!=null)}
 function exGrade(d,i){const j=d.cols.findIndex(c=>c[0]=="امتحان يومي"),x=j<0?null:(d.v[i]||[])[j];return x===""||x==null?null:+x}
 function chAvg(i){const a=S.sh.filter(s=>s.kind=="mex"&&s.t!="d").map(c=>{const t=tot(c,i);return t==null?null:t/maxOf(c)}).filter(x=>x!=null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null}
@@ -777,7 +856,7 @@ async function backup(){mergeGradeBookFromStorage();toast("جاري تجهيز �
 if(!RO){S.lastBackup=Date.now();save()}if(!downloadBlob("نسخة-كاملة-"+new Date().toISOString().slice(0,10)+".json",new Blob([JSON.stringify({full:1,current:S,archives:A})],{type:"application/json;charset=utf-8"})))toast("تعذر التنزيل")}
 function restore(f){if(!f||RO)return;f.text().then(async t=>{try{const o=JSON.parse(t);if(o&&Array.isArray(o.secs)){if(!confirm("سيتم دمج درجات البرنامج السابق في صفحات التقييم اليومي والدرجة الشهرية. لن تُستبدل الصفحات الحالية. متابعة؟"))return;importLegacyGrades(o);return}const cur=o.full?o.current:o;if(!cur.st||!cur.sh)throw 0;if(!confirm("هذا ملف نسخة التطبيق الرئيسي. استرجاعه سيستبدل بيانات السنة الحالية بعد حفظ نسخة تلقائية منها. متابعة؟"))return;snap("قبل الاسترجاع من ملف");if(o.full){for(const [id,js] of Object.entries(o.archives||{})){try{localStorage.setItem("mdt2_arch_"+id,js)}catch(e){}}}S=mig(cur);save();go("st");toast("تم استرجاع نسخة التطبيق الرئيسي ✓")}catch(e){toast(e&&e.message?e.message:"الملف غير صالح أو لا يحتوي بيانات قابلة للتحويل")}})}
 if(S._mig11){delete S._mig11;[...new Set(S.sh.filter(x=>x.kind=="mex"&&x.mo).map(x=>x.mo))].forEach(syncMonth)}
-render();autoSnap();setSv("ok");
+render();autoSnap();setSv("ok");recoverLocalState();
 
 let deferredInstallPrompt=null;
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstallPrompt=e;const b=document.getElementById("installBtn");if(b)b.hidden=false});
