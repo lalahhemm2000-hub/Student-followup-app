@@ -440,15 +440,37 @@ $("cp").onclick=async function(){try{await navigator.clipboard.writeText(tsv("\t
 function load(d){try{var o=migrate(JSON.parse(d));if(o){A=o;A.secs.forEach(function(q){if(q.alt===undefined&&(q.name.indexOf("بطاقة العمل")>=0||q.name.indexOf("التمارين")>=0||q.name.indexOf("التمرين")>=0))q.alt=40});if(!(A.cur>=0&&A.cur<A.secs.length))A.cur=0;syncRoster();return true}}catch(e){}return false}
 function readMainState(){try{return JSON.parse(localStorage.getItem("mdt2")||"{}")||{}}catch(e){return {}}}
 function readMainRoster(){var m=readMainState();return Array.isArray(m.st)&&m.st.length?m.st.slice():["طالبة 01","طالبة 02","طالبة 03","طالبة 04","طالبة 05","طالبة 06","طالبة 07","طالبة 08","طالبة 09","طالبة 10","طالبة 11","طالبة 12","طالبة 13","طالبة 14","طالبة 15","طالبة 16","طالبة 17","طالبة 18","طالبة 19","طالبة 20","طالبة 21","طالبة 22","طالبة 23","طالبة 24","طالبة 25","طالبة 26","طالبة 27","طالبة 28","طالبة 29","طالبة 30","طالبة 31","طالبة 32","طالبة 33"]}
+var embeddedBackupQueue=Promise.resolve();
+function queueEmbeddedBackup(raw){
+  if(!window.indexedDB)return;
+  var stamp=0;try{var o=JSON.parse(raw);stamp=Math.max(Number(o.savedAt)||0,Number(o.gradeBook&&o.gradeBook.savedAt)||0)}catch(e){}
+  embeddedBackupQueue=embeddedBackupQueue.catch(function(){return false}).then(function(){
+    return new Promise(function(resolve,reject){
+      var req=indexedDB.open("student-followup-local-backup-v1",1);
+      req.onupgradeneeded=function(){if(!req.result.objectStoreNames.contains("records"))req.result.createObjectStore("records",{keyPath:"id"})};
+      req.onerror=function(){reject(req.error||new Error("تعذر فتح النسخة الاحتياطية"))};
+      req.onsuccess=function(){
+        var db=req.result,tx=db.transaction("records","readwrite"),store=tx.objectStore("records"),wrote=false,get=store.get("latest");
+        get.onsuccess=function(){var old=get.result;if(!old||(Number(old.savedAt)||0)<=stamp){store.put({id:"latest",savedAt:stamp,data:raw});wrote=true}};
+        tx.oncomplete=function(){resolve(wrote)};
+        tx.onerror=function(){reject(tx.error||new Error("تعذر حفظ النسخة الاحتياطية"))};
+        tx.onabort=function(){reject(tx.error||new Error("أُلغي حفظ النسخة الاحتياطية"))};
+      };
+    });
+  });
+}
 function writeEmbeddedState(book){
   var main=readMainState();
-  if(main&&Array.isArray(main.sh)){main.gradeBook=book;main.savedAt=Math.max(Number(main.savedAt)||0,Number(book.savedAt)||Date.now());localStorage.setItem("mdt2",JSON.stringify(main))}
+  if(main&&Array.isArray(main.sh)){
+    main.gradeBook=book;main.savedAt=Math.max(Number(main.savedAt)||0,Number(book.savedAt)||Date.now());
+    var raw=JSON.stringify(main);localStorage.setItem("mdt2",raw);queueEmbeddedBackup(raw);
+  }
   else localStorage.setItem("grades2",JSON.stringify(book));
 }
 function readEmbeddedState(){
   var main=readMainState();
   if(main.gradeBook&&Array.isArray(main.gradeBook.secs))return migrate(main.gradeBook);
-  try{var old=localStorage.getItem("grades2")||localStorage.getItem("grades");if(old){var converted=migrate(JSON.parse(old));if(converted){main.gradeBook=converted;if(Array.isArray(main.sh))localStorage.setItem("mdt2",JSON.stringify(main));return converted}}}catch(e){}
+  try{var old=localStorage.getItem("grades2")||localStorage.getItem("grades");if(old){var converted=migrate(JSON.parse(old));if(converted){main.gradeBook=converted;if(Array.isArray(main.sh)){var raw=JSON.stringify(main);localStorage.setItem("mdt2",raw);queueEmbeddedBackup(raw)}return converted}}}catch(e){}
   return fresh();
 }
 function syncRoster(){
