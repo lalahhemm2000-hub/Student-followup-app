@@ -1085,13 +1085,19 @@ function setDerivedCell(sh,i,j,raw){
  sh.v=sh.v||{};sh.v[i]=sh.v[i]||sh.cols.map(()=>"");
  const key=i+":"+j,sync=sh.gradeBookSyncCells||(sh.gradeBookSyncCells={});
  const tracked=Object.prototype.hasOwnProperty.call(sync,key),current=sh.v[i][j];
- if(tracked&&current!==sync[key]){delete sync[key];return false}
- if(!tracked&&current!==""&&current!==null&&current!==undefined)return false;
- let next="";
- if(raw!==null&&raw!==undefined&&raw!==""&&Number.isFinite(Number(raw)))next=Math.max(0,Math.min(Number(sh.cols[j]&&sh.cols[j][1])||0,r1(Number(raw))));
+ const hasValue=raw!==null&&raw!==undefined&&raw!==""&&Number.isFinite(Number(raw));
+ if(!hasValue){
+  if(tracked&&current===sync[key]){sh.v[i][j]="";delete sync[key];return true}
+  return false;
+ }
+ if(current!==null&&current!==undefined&&current!==""&&(!tracked||current!==sync[key])){
+  const hist=sh.gradeBookHistory||(sh.gradeBookHistory={}),list=hist[key]||(hist[key]=[]);
+  list.push({at:Date.now(),value:current});if(list.length>5)list.shift();
+ }
+ const next=Math.max(0,Math.min(Number(sh.cols[j]&&sh.cols[j][1])||0,r1(Number(raw))));
  const changed=current!==next;
  if(changed)sh.v[i][j]=next;
- if(next==="")delete sync[key];else sync[key]=next;
+ sync[key]=next;
  return changed;
 }
 function syncAttendanceToGradeBook(A,sc,code){
@@ -1107,8 +1113,11 @@ function syncAttendanceToGradeBook(A,sc,code){
   const mi=detailedSourceIndex(sc,si);if(mi<0)return;
   const absent=lessons.reduce((n,lesson)=>n+((lesson.att||{})[mi]==="a"?1:0),0);
   const next=Math.min(max,absent),current=(stu.v||{})[c.id],tracked=Object.prototype.hasOwnProperty.call(sc.attendanceSyncValues,si);
-  if(tracked&&current!==sc.attendanceSyncValues[si]){delete sc.attendanceSyncValues[si];return}
-  if(!tracked&&current!==""&&current!==null&&current!==undefined)return;
+  if(current!==null&&current!==undefined&&current!==""&&(!tracked||current!==sc.attendanceSyncValues[si])){
+   sc.attendanceHistory=sc.attendanceHistory||{};
+   const history=sc.attendanceHistory[si]||(sc.attendanceHistory[si]=[]);
+   history.push({at:Date.now(),value:current});if(history.length>5)history.shift();
+  }
   stu.v=stu.v||{};if(current!==next){stu.v[c.id]=next;changed=true}
   sc.attendanceSyncValues[si]=next;
  });
