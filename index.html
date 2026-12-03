@@ -102,10 +102,15 @@ function sfOpenLocalDb(){
 function sfWriteLocalBackup(raw){
  return sfOpenLocalDb().then(db=>{
   if(!db)return false;
+  let stamp=0;try{const o=JSON.parse(raw);stamp=Math.max(Number(o.savedAt)||0,Number(o.gradeBook&&o.gradeBook.savedAt)||0)}catch(e){}
   return new Promise((resolve,reject)=>{
-   const tx=db.transaction("records","readwrite");
-   tx.objectStore("records").put({id:"latest",savedAt:Date.now(),data:raw});
-   tx.oncomplete=()=>resolve(true);
+   const tx=db.transaction("records","readwrite"),store=tx.objectStore("records");
+   let wrote=false;const get=store.get("latest");
+   get.onsuccess=()=>{
+    const old=get.result;
+    if(!old||(Number(old.savedAt)||0)<=stamp){store.put({id:"latest",savedAt:stamp,data:raw});wrote=true}
+   };
+   tx.oncomplete=()=>resolve(wrote);
    tx.onerror=()=>reject(tx.error||new Error("تعذر حفظ نسخة الاسترداد"));
    tx.onabort=()=>reject(tx.error||new Error("أُلغي حفظ نسخة الاسترداد"));
   });
@@ -133,6 +138,7 @@ function sfReadLocalBackup(){
 }
 async function recoverLocalState(){
  if(RO)return;
+ const bootState=S,bootSavedAt=Number(S.savedAt)||0;
  let raw=null,valid=false;
  try{
   raw=localStorage.getItem("mdt2");
@@ -142,6 +148,9 @@ async function recoverLocalState(){
  try{
   const backup=await sfReadLocalBackup();
   if(!backup||!backup.data)return;
+  if(S!==bootState||(Number(S.savedAt)||0)!==bootSavedAt)return;
+  const latest=localStorage.getItem("mdt2");
+  if(latest){try{const now=JSON.parse(latest);if(now&&Array.isArray(now.st)&&Array.isArray(now.sh))return}catch(e){}}
   const recovered=JSON.parse(backup.data);
   if(!recovered||!Array.isArray(recovered.st)||!Array.isArray(recovered.sh))return;
   S=mig(recovered);
