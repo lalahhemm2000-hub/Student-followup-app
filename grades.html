@@ -136,7 +136,7 @@ function migrate(o){
     return {cur:0,secs:[{id:"s1",name:FIRST,target:20,cols:cols,stu:o.stu.map(function(s){return {n:s.n,x:s.x,v:{c1:s.a,c4:s.p,c5:s.e}}})}]};}
   return null;
 }
-var A=readEmbeddedState(),store=null,timer=null,tab="e",showHint=false,linkedMode="practical",linkedLectureId="",linkedOverrides={},linkedRequest=0;
+var A=readEmbeddedState(),store=null,timer=null,tab="e",showHint=false,linkedMode="practical",linkedLectureId="",linkedOverrides={},linkedPendingRequests={},linkedRequest=0;
 var $=function(i){return document.getElementById(i)};
 function sec(){return A.secs[A.cur]}
 function num(v){return v===""||v===null||v===undefined||isNaN(+v)?null:+v}
@@ -194,7 +194,7 @@ function linkedSet(sheetId,i,j,raw){
   if(value!==null)value=Math.max(0,Math.min(max,Math.round(value*100)/100));
   var key=sheetId+"|"+i+"|"+j;
   linkedOverrides[key]=value===null?"":value;
-  linkedRequest++;
+  linkedRequest++;linkedPendingRequests[linkedRequest]=key;
   window.parent.postMessage({type:"student-followup:grade-change",sheetId:sheetId,studentIndex:i,columnIndex:j,value:value,requestId:linkedRequest},location.origin);
   buildLinked();
 }
@@ -251,8 +251,9 @@ window.addEventListener("message",function(e){
   if(e.origin!==location.origin||!e.data)return;
   if(e.data.type==="student-followup:refresh"){if(tab==="l")buildLinked();return}
   if(e.data.type==="student-followup:grade-ack"){
-    var id=e.data.requestId;
-    Object.keys(linkedOverrides).forEach(function(k){if(k.endsWith("|"+id))delete linkedOverrides[k]});
+    var id=e.data.requestId,key=linkedPendingRequests[id];
+    if(key)delete linkedOverrides[key];
+    delete linkedPendingRequests[id];
     if(tab==="l")buildLinked();
   }
 });
