@@ -92,7 +92,7 @@ h1{display:none}
 <div class="card noprint" id="wn" hidden style="margin-bottom:8px;border-color:var(--bad)">تُحفظ هذه الأقسام داخل بيانات التطبيق، وتدخل ضمن النسخة الاحتياطية والمزامنة المشفّرة.</div>
 <div class="secbar" id="sb"></div>
 <div class="nmrow"><input type="text" id="sn" placeholder="اسم القسم"><button class="btn" id="ds" title="حذف القسم">حذف القسم</button></div>
-<div class="tabs"><button data-t="e" class="on">الإدخال</button><button data-t="r">الدرجات</button><button data-t="s">الأعمدة</button><button data-t="l">المحاضرات</button></div>
+<div class="tabs"><button data-t="e" class="on">الإدخال</button><button data-t="r">الدرجات</button><button data-t="s">الأعمدة</button><button data-t="l">السجلات المرتبطة</button></div>
 <div id="pt"></div>
 
 <div id="te" class="card">
@@ -116,7 +116,8 @@ h1{display:none}
 </div>
 <div id="tl" class="card" hidden>
   <div class="secbar" id="lm"></div>
-  <label class="mu" style="display:block">المحاضرة<select id="ll" style="width:100%;margin-top:5px"></select></label>
+  <label class="mu" style="display:block">بحث بعنوان السجل أو التاريخ<input id="ls" type="text" placeholder="مثلاً: 2026-12-03 أو واجب بيتي" style="width:100%;margin-top:5px"></label>
+  <label class="mu" style="display:block">السجل<select id="ll" style="width:100%;margin-top:5px"></select></label>
   <div id="lmeta" class="linked-meta"></div>
   <div id="lcards" class="linked-grid"></div>
   <p class="mu">هذه البطاقات مرتبطة مباشرة بدرجات المحاضرات والتمرين المختار. أي تعديل هنا يُحفظ في سجل المحاضرة نفسه ويظهر في مكانه الأصلي.</p>
@@ -205,47 +206,82 @@ function linkedStep(sheetId,i,j,delta){
   if(v===""&&delta<0)return;
   linkedSet(sheetId,i,j,Math.max(0,Math.min(Number(sh.cols[j][1])||0,n+delta)));
 }
-function linkedGradeRow(sheet,j,i,label){
+function linkedGradeRow(sheet,j,i,label,readOnly){
   var r=(sheet.v||{})[i]||[],v=linkedCurrent(sheet,i,j,r),max=Number((sheet.cols[j]||[])[1])||0;
   var n=v===""?null:Number(v),ratio=n===null||!max?0:n/max;
   var cls=n===null?"empty":ratio>=.8?"high":ratio>=.5?"mid":"low";
-  var disabled=window.parent===window?"disabled":"";
+  var disabled=window.parent===window||readOnly?"disabled":"";
   var sid=safeLinkedText(sheet.id),value=n===null?"":safeLinkedText(n);
   return '<div class="linked-grade"><div class="linked-label">'+safeLinkedText(label)+'</div><div class="linked-controls"><button type="button" '+disabled+' aria-label="إنقاص الدرجة" onclick="linkedStep(\''+sid+'\','+i+','+j+',-0.5)">−</button><input type="number" inputmode="decimal" min="0" max="'+max+'" step="0.5" class="'+cls+'" value="'+value+'" '+disabled+' onchange="linkedSet(\''+sid+'\','+i+','+j+',this.value)"><button type="button" '+disabled+' aria-label="زيادة الدرجة" onclick="linkedStep(\''+sid+'\','+i+','+j+',0.5)">+</button></div><div class="linked-max">من '+max+'</div></div>';
 }
-function linkedStudentCard(main,lecture,exercise,name,i){
+function linkedStudentCard(main,primary,extra,name,i,readOnly){
   var rows=[],total=0,maximum=0,filled=0;
   function collect(sheet){
     if(!sheet||!Array.isArray(sheet.cols))return;
     sheet.cols.forEach(function(c,j){
-      var r=(sheet.v||{})[i]||[],v=linkedCurrent(sheet,i,j,r),mx=Number(c[1])||0;
-      rows.push(linkedGradeRow(sheet,j,i,c[0]));
+      var r=(sheet.v||{})[i]||[],v=linkedCurrent(sheet,j,i,r),mx=Number(c[1])||0;
+      rows.push(linkedGradeRow(sheet,j,i,c[0],readOnly));
       if(v!==""&&Number.isFinite(Number(v))){total+=Number(v);filled++}
       maximum+=mx;
     });
   }
-  collect(lecture);
-  if(exercise){rows.push('<div class="linked-sep">درجات التمرين '+safeLinkedText("رقم "+exercise.num+" — "+(exercise.title||""))+'</div>');collect(exercise)}
-  var att=(lecture.att||{})[i],attText=att==="a"?"غائبة":att==="e"?"مجازة":att==="p"?"حاضرة":"";
+  collect(primary);
+  if(extra){rows.push('<div class="linked-sep">التمرين المرتبط: '+safeLinkedText("تمرين "+extra.num+" — "+(extra.title||""))+'</div>');collect(extra)}
+  if(primary&&primary.kind==="month"){
+    var rr=(primary.v||{})[i]||[],v0=rr[0],v1=rr[1],v2=rr[2],v3=rr[3];
+    var practical=(v2===""||v2==null||v3===""||v3==null)?null:(Number(v2)+Number(v3))/2;
+    var any=[v0,v1,practical].some(function(v){return v!==""&&v!==null&&v!==undefined&&Number.isFinite(Number(v))});
+    total=(v0===""||v0==null?0:Number(v0))+(v1===""||v1==null?0:Number(v1))+(practical===null?0:practical);
+    maximum=(Number(primary.cols[0]&&primary.cols[0][1])||0)+(Number(primary.cols[1]&&primary.cols[1][1])||0)+Math.max(Number(primary.cols[2]&&primary.cols[2][1])||0,Number(primary.cols[3]&&primary.cols[3][1])||0);
+    filled=any?1:0;
+  }
+  var att=primary&&primary.kind==="daily"?(primary.att||{})[i]:"",attText=att==="a"?"غائبة":att==="e"?"مجازة":att==="p"?"حاضرة":"";
   var sum=filled?String(Math.round(total*100)/100):"—";
   var pct=filled&&maximum?Math.round(total/maximum*100):"—";
-  return '<article class="linked-student"><div class="linked-head"><span class="linked-name">'+(i+1)+'. '+safeLinkedText(name)+'</span><span class="linked-att">'+attText+'</span></div>'+(rows.join("")||'<div class="linked-empty">لا توجد فقرات تقييم في هذه المحاضرة</div>')+'<div class="linked-total"><span>المجموع</span><b>'+sum+' / '+maximum+'</b><span>'+pct+(pct==="—"?"":"%")+'</span></div></article>';
+  return '<article class="linked-student"><div class="linked-head"><span class="linked-name">'+(i+1)+'. '+safeLinkedText(name)+'</span><span class="linked-att">'+attText+'</span></div>'+(rows.join("")||'<div class="linked-empty">لا توجد فقرات تقييم في هذا السجل</div>')+'<div class="linked-total"><span>المجموع</span><b>'+sum+' / '+maximum+'</b><span>'+pct+(pct==="—"?"":"%")+'</span></div></article>';
+}
+function linkedRecordTitle(x){
+  if(x.kind==="ex")return "تمرين "+(x.num||"")+" — "+(x.title||"بدون عنوان")+(x.date?" · "+x.date:"");
+  return (x.title||({"daily":"محاضرة","mex":"امتحان شهري","ce":"تقييم","dm":"التقييم اليومي الشهري","month":"الشهري","ann":"السجل السنوي"}[x.kind]||"سجل"))+(x.date?" · "+x.date:"");
 }
 function chooseLinkedMode(mode){linkedMode=mode;linkedLectureId="";buildLinked()}
 function buildLinked(){
   var main=linkedMain(),all=Array.isArray(main.sh)?main.sh:[];
-  var modes=[["practical","العملية"],["theory","النظرية"],["both","المشتركة"]];
+  var modes=[["practical","المحاضرات العملية"],["theory","المحاضرات النظرية"],["both","المحاضرات المشتركة"],["ex","التمارين"],["mex","الامتحانات الشهرية"],["ce","التقييمات الأخرى"],["dm","التقييم اليومي الشهري"],["month","الدرجات الشهرية"],["ann","السجلات السنوية"]];
   $("lm").innerHTML=modes.map(function(m){return '<button type="button" class="chip '+(linkedMode===m[0]?"on":"")+'" onclick="chooseLinkedMode(\''+m[0]+'\')">'+m[1]+'</button>'}).join("");
-  var list=all.filter(function(x){return x.kind==="daily"&&(x.mode||"both")===linkedMode}).sort(function(a,b){return String(b.title||"").localeCompare(String(a.title||""))});
+  var list=all.filter(function(x){
+    if(linkedMode==="practical"||linkedMode==="theory"||linkedMode==="both")return x.kind==="daily"&&(x.mode||"both")===linkedMode;
+    return x.kind===linkedMode;
+  }).sort(function(a,b){return linkedRecordTitle(b).localeCompare(linkedRecordTitle(a),"ar")});
+  var search=String($("ls").value||"").trim().toLowerCase();
+  if(search)list=list.filter(function(x){return linkedRecordTitle(x).toLowerCase().indexOf(search)>=0});
   if(!list.some(function(x){return x.id===linkedLectureId}))linkedLectureId=list.length?list[0].id:"";
-  $("ll").innerHTML=list.map(function(x){var ex=all.find(function(y){return y.id===x.exerciseRef})||all.find(function(y){return y.kind==="ex"&&String(y.num)===String(x.exn||"").trim()});return '<option value="'+safeLinkedText(x.id)+'" '+(x.id===linkedLectureId?"selected":"")+'>'+safeLinkedText(x.title||"محاضرة بدون تاريخ")+(ex?" — تمرين "+ex.num:"")+'</option>'}).join("");
+  $("ll").innerHTML=list.map(function(x){
+    var label=linkedRecordTitle(x);
+    if(x.kind==="daily"){
+      var ex=all.find(function(y){return y.id===x.exerciseRef})||all.find(function(y){return y.kind==="ex"&&String(y.num)===String(x.exn||"").trim()});
+      if(ex)label+=" — تمرين "+(ex.num||"");
+    }
+    return '<option value="'+safeLinkedText(x.id)+'" '+(x.id===linkedLectureId?"selected":"")+'>'+safeLinkedText(label)+'</option>';
+  }).join("");
   $("ll").onchange=function(){linkedLectureId=$("ll").value;buildLinked()};
-  var lecture=list.find(function(x){return x.id===linkedLectureId});
-  if(!lecture){$("lmeta").textContent="لا توجد محاضرات في هذا القسم بعد. أضيفي محاضرة من تبويبها، وستظهر هنا تلقائياً."; $("lcards").innerHTML="";return}
-  var exercise=all.find(function(x){return x.id===lecture.exerciseRef&&x.kind==="ex"})||all.find(function(x){return x.kind==="ex"&&String(x.num)===String(lecture.exn||"").trim()})||null;
-  $("lmeta").innerHTML='<b>'+safeLinkedText(lecture.title||"محاضرة بدون تاريخ")+'</b>'+(exercise?'<br>التمرين المرتبط: '+safeLinkedText("تمرين "+exercise.num+" — "+(exercise.title||"")):'<br>لا يوجد تمرين مرتبط')+'<br>عدد الطالبات: '+((main.st||[]).length);
+  if(!$("ls").dataset.bound){$("ls").oninput=function(){buildLinked()};$("ls").dataset.bound="1"}
+  var primary=list.find(function(x){return x.id===linkedLectureId});
+  if(!primary){
+    $("lmeta").textContent="لا توجد سجلات بهذا النوع أو بعنوان البحث. أضيفي المحاضرة أو التقييم من تبويبه الأصلي وسيظهر هنا تلقائياً.";
+    $("lcards").innerHTML="";
+    return;
+  }
+  var extra=null,readOnly=primary.kind==="dm"||primary.kind==="month";
+  if(primary.kind==="daily"&&(linkedMode==="practical"||linkedMode==="both")){
+    extra=all.find(function(x){return x.id===primary.exerciseRef&&x.kind==="ex"})||all.find(function(x){return x.kind==="ex"&&String(x.num)===String(primary.exn||"").trim()})||null;
+  }
+  var writable=!(readOnly);
+  var filled=(main.st||[]).filter(function(_,i){return (primary.v||{})[i]&&((primary.v||{})[i]).some(function(v){return v!==""&&v!==null&&v!==undefined})}).length;
+  var kindNote=readOnly?" · درجات محسوبة تلقائياً؛ التعديل من صفحات المصدر":" · التعديل هنا يحدّث السجل الأصلي";
+  $("lmeta").innerHTML='<b>'+safeLinkedText(linkedRecordTitle(primary))+'</b><br>عدد الطالبات: '+((main.st||[]).length)+' · درجات مدخلة: '+filled+kindNote+(extra?"<br>التمرين المرتبط: "+safeLinkedText("تمرين "+extra.num+" — "+(extra.title||"")):"");
   var roster=Array.isArray(main.st)?main.st:NAMES;
-  $("lcards").innerHTML=roster.map(function(name,i){return linkedStudentCard(main,lecture,exercise,name,i)}).join("");
+  $("lcards").innerHTML=roster.map(function(name,i){return linkedStudentCard(main,primary,extra,name,i,readOnly)}).join("");
 }
 window.addEventListener("message",function(e){
   if(e.origin!==location.origin||!e.data)return;
