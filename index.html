@@ -440,7 +440,7 @@ async function importOriginalRosterFile(file){
   if(!nm||!pm)throw new Error("لم أجد بيانات الأسماء وكشف الدرجات. اختاري index.html من المستودع الخاص الأصلي.");
   const names=JSON.parse(nm[1]).split(",");
   const rows=JSON.parse(pm[1]);
-  const wm=source.match(/const\\s+WORKBOOK_GRADE_SHEETS\\s*=\\s*(\\{[\\s\\S]*?\\})\\s*;/);
+  const wm=source.match(/const\s+WORKBOOK_GRADE_SHEETS\s*=\s*(\{[\s\S]*?\})\s*;/);
   const workbookRecord=wm?JSON.parse(wm[1]):null;
   if(names.length!==33||new Set(names).size!==33||rows.length!==33||!rows.every((r,i)=>Array.isArray(r)&&r.length===9&&typeof r[0]==="string"&&(r[0]===names[i]||(i===7&&names[i].startsWith(r[0]+" ")))&&r.slice(1).every(v=>v===null||(typeof v==="number"&&Number.isFinite(v)&&v>=0))))throw new Error("الملف لا يحتوي قائمة أصلية مكتملة ومتطابقة من 33 طالبة.");
   if(workbookRecord&&(!Array.isArray(workbookRecord.sheets)||workbookRecord.sheets.length!==6||!workbookRecord.sheets.every(sh=>typeof sh.name==="string"&&Array.isArray(sh.headers)&&sh.headers.length>0&&Array.isArray(sh.rows)&&sh.rows.length===33&&sh.rows.every(row=>Array.isArray(row)&&row.length===sh.headers.length&&row.every(v=>v===null||typeof v==="string"||(typeof v==="number"&&Number.isFinite(v)))))))throw new Error("تفاصيل السجل غير مكتملة أو لا تطابق بنية التبويبات الستة.");
