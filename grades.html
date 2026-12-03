@@ -238,11 +238,11 @@ function buildLinked(){
   $("lm").innerHTML=modes.map(function(m){return '<button type="button" class="chip '+(linkedMode===m[0]?"on":"")+'" onclick="chooseLinkedMode(\''+m[0]+'\')">'+m[1]+'</button>'}).join("");
   var list=all.filter(function(x){return x.kind==="daily"&&(x.mode||"both")===linkedMode}).sort(function(a,b){return String(b.title||"").localeCompare(String(a.title||""))});
   if(!list.some(function(x){return x.id===linkedLectureId}))linkedLectureId=list.length?list[0].id:"";
-  $("ll").innerHTML=list.map(function(x){var ex=all.find(function(y){return y.id===x.exerciseRef});return '<option value="'+safeLinkedText(x.id)+'" '+(x.id===linkedLectureId?"selected":"")+'>'+safeLinkedText(x.title||"محاضرة بدون تاريخ")+(ex?" — تمرين "+ex.num:"")+'</option>'}).join("");
+  $("ll").innerHTML=list.map(function(x){var ex=all.find(function(y){return y.id===x.exerciseRef})||all.find(function(y){return y.kind==="ex"&&String(y.num)===String(x.exn||"").trim()});return '<option value="'+safeLinkedText(x.id)+'" '+(x.id===linkedLectureId?"selected":"")+'>'+safeLinkedText(x.title||"محاضرة بدون تاريخ")+(ex?" — تمرين "+ex.num:"")+'</option>'}).join("");
   $("ll").onchange=function(){linkedLectureId=$("ll").value;buildLinked()};
   var lecture=list.find(function(x){return x.id===linkedLectureId});
   if(!lecture){$("lmeta").textContent="لا توجد محاضرات في هذا القسم بعد. أضيفي محاضرة من تبويبها، وستظهر هنا تلقائياً."; $("lcards").innerHTML="";return}
-  var exercise=all.find(function(x){return x.id===lecture.exerciseRef&&x.kind==="ex"})||null;
+  var exercise=all.find(function(x){return x.id===lecture.exerciseRef&&x.kind==="ex"})||all.find(function(x){return x.kind==="ex"&&String(x.num)===String(lecture.exn||"").trim()})||null;
   $("lmeta").innerHTML='<b>'+safeLinkedText(lecture.title||"محاضرة بدون تاريخ")+'</b>'+(exercise?'<br>التمرين المرتبط: '+safeLinkedText("تمرين "+exercise.num+" — "+(exercise.title||"")):'<br>لا يوجد تمرين مرتبط')+'<br>عدد الطالبات: '+((main.st||[]).length);
   var roster=Array.isArray(main.st)?main.st:NAMES;
   $("lcards").innerHTML=roster.map(function(name,i){return linkedStudentCard(main,lecture,exercise,name,i)}).join("");
