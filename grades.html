@@ -120,7 +120,7 @@ h1{display:none}
   <label class="mu" style="display:block">السجل<select id="ll" style="width:100%;margin-top:5px"></select></label>
   <div id="lmeta" class="linked-meta"></div>
   <div id="lcards" class="linked-grid"></div>
-  <p class="mu">هذه البطاقات مرتبطة مباشرة بدرجات المحاضرات والتمرين المختار. أي تعديل هنا يُحفظ في سجل المحاضرة نفسه ويظهر في مكانه الأصلي.</p>
+  <p class="mu">هذه السجلات مرتبطة مباشرة بالمحاضرات والتمارين والامتحانات والتقييمات. أي تعديل في سجل قابل للتحرير يُحفظ في صفحته الأصلية، أما الدرجات الشهرية والتقييم اليومي الشهري فتُعرض للقراءة لأنها محسوبة تلقائياً.</p>
 </div>
 </div>
 <script>
@@ -276,7 +276,6 @@ function buildLinked(){
   if(primary.kind==="daily"&&(linkedMode==="practical"||linkedMode==="both")){
     extra=all.find(function(x){return x.id===primary.exerciseRef&&x.kind==="ex"})||all.find(function(x){return x.kind==="ex"&&String(x.num)===String(primary.exn||"").trim()})||null;
   }
-  var writable=!(readOnly);
   var filled=(main.st||[]).filter(function(_,i){return (primary.v||{})[i]&&((primary.v||{})[i]).some(function(v){return v!==""&&v!==null&&v!==undefined})}).length;
   var kindNote=readOnly?" · درجات محسوبة تلقائياً؛ التعديل من صفحات المصدر":" · التعديل هنا يحدّث السجل الأصلي";
   $("lmeta").innerHTML='<b>'+safeLinkedText(linkedRecordTitle(primary))+'</b><br>عدد الطالبات: '+((main.st||[]).length)+' · درجات مدخلة: '+filled+kindNote+(extra?"<br>التمرين المرتبط: "+safeLinkedText("تمرين "+extra.num+" — "+(extra.title||"")):"");
