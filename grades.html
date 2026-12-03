@@ -211,7 +211,7 @@ function linkedGradeRow(sheet,j,i,label){
   var cls=n===null?"empty":ratio>=.8?"high":ratio>=.5?"mid":"low";
   var disabled=window.parent===window?"disabled":"";
   var sid=safeLinkedText(sheet.id),value=n===null?"":safeLinkedText(n);
-  return '<div class="linked-grade"><div class="linked-label">'+safeLinkedText(label)+'</div><div class="linked-controls"><button type="button" '+disabled+' aria-label="إنقاص الدرجة" onclick="linkedStep(\\''+sid+'\\','+i+','+j+',-0.5)">−</button><input type="number" inputmode="decimal" min="0" max="'+max+'" step="0.5" class="'+cls+'" value="'+value+'" '+disabled+' onchange="linkedSet(\\''+sid+'\\','+i+','+j+',this.value)"><button type="button" '+disabled+' aria-label="زيادة الدرجة" onclick="linkedStep(\\''+sid+'\\','+i+','+j+',0.5)">+</button></div><div class="linked-max">من '+max+'</div></div>';
+  return '<div class="linked-grade"><div class="linked-label">'+safeLinkedText(label)+'</div><div class="linked-controls"><button type="button" '+disabled+' aria-label="إنقاص الدرجة" onclick="linkedStep(\''+sid+'\','+i+','+j+',-0.5)">−</button><input type="number" inputmode="decimal" min="0" max="'+max+'" step="0.5" class="'+cls+'" value="'+value+'" '+disabled+' onchange="linkedSet(\''+sid+'\','+i+','+j+',this.value)"><button type="button" '+disabled+' aria-label="زيادة الدرجة" onclick="linkedStep(\''+sid+'\','+i+','+j+',0.5)">+</button></div><div class="linked-max">من '+max+'</div></div>';
 }
 function linkedStudentCard(main,lecture,exercise,name,i){
   var rows=[],total=0,maximum=0,filled=0;
@@ -235,7 +235,7 @@ function chooseLinkedMode(mode){linkedMode=mode;linkedLectureId="";buildLinked()
 function buildLinked(){
   var main=linkedMain(),all=Array.isArray(main.sh)?main.sh:[];
   var modes=[["practical","العملية"],["theory","النظرية"],["both","المشتركة"]];
-  $("lm").innerHTML=modes.map(function(m){return '<button type="button" class="chip '+(linkedMode===m[0]?"on":"")+'" onclick="chooseLinkedMode(\\''+m[0]+'\\')">'+m[1]+'</button>'}).join("");
+  $("lm").innerHTML=modes.map(function(m){return '<button type="button" class="chip '+(linkedMode===m[0]?"on":"")+'" onclick="chooseLinkedMode(\''+m[0]+'\')">'+m[1]+'</button>'}).join("");
   var list=all.filter(function(x){return x.kind==="daily"&&(x.mode||"both")===linkedMode}).sort(function(a,b){return String(b.title||"").localeCompare(String(a.title||""))});
   if(!list.some(function(x){return x.id===linkedLectureId}))linkedLectureId=list.length?list[0].id:"";
   $("ll").innerHTML=list.map(function(x){var ex=all.find(function(y){return y.id===x.exerciseRef});return '<option value="'+safeLinkedText(x.id)+'" '+(x.id===linkedLectureId?"selected":"")+'>'+safeLinkedText(x.title||"محاضرة بدون تاريخ")+(ex?" — تمرين "+ex.num:"")+'</option>'}).join("");
