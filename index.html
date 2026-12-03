@@ -187,19 +187,30 @@ window.addEventListener("message",ev=>{
  try{storeMainState(S);setSv("ok");refreshGradeFrames();ev.source.postMessage({type:"student-followup:grade-ack",requestId:d.requestId},location.origin)}
  catch(e){setSv("err")}
 });
+
+window.addEventListener("message",ev=>{
+ if(ev.origin!==location.origin||!ev.data||ev.data.type!=="student-followup:gradebook-change"||RO)return;
+ const frame=Array.from(document.querySelectorAll('iframe[title="التقييمات التفصيلية"]')).some(f=>f.contentWindow===ev.source);
+ if(!frame)return;
+ mergeGradeBookFromStorage();syncDetailedGradeBookToSheets();
+ S.savedAt=Date.now();
+ try{storeMainState(S);setSv("ok");refreshGradeFrames()}catch(e){setSv("err")}
+});
+
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])),sh_=id=>S.sh.find(s=>s.id==id);
 function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(t._t);t._t=setTimeout(()=>t.style.display="none",5500)}
 function go(tab,id){if(id){const s0=S.sh.find(x=>x.id==id);if(s0&&s0.kind=="mex"&&s0.t)mexT=s0.t}V={tab,id:id||null};try{location.hash=id||tab}catch(e){}render();scrollTo(0,0)}
 const r1=x=>Math.round(x*10)/10;
 const maxOf=sh=>sh.kind=="month"?sh.cols[0][1]+sh.cols[1][1]+Math.max(sh.cols[2][1],sh.cols[3][1]):sh.cols.reduce((a,c)=>a+c[1],0);
 const pr=(sh,i)=>{const r=sh.v[i];if(!r||r[2]===""||r[2]==null||r[3]===""||r[3]==null)return"";return r1(((+r[2]||0)+(+r[3]||0))/2)};
-function tot(sh,i){const r=sh.v[i];if(!r||r.every(x=>x===""||x==null))return null;if(sh.kind=="month")return r1((+r[0]||0)+(+r[1]||0)+(pr(sh,i)===""?0:+pr(sh,i)||0));return r1(r.reduce((a,x)=>a+(+x||0),0))}
+function detailedExerciseAverage(sh,i){const records=Object.values(sh.gradeBookExerciseRecords||{}),values=records.map(x=>x&&x.values?x.values[i]:null).filter(x=>x!==""&&x!==null&&x!==undefined&&Number.isFinite(Number(x)));return values.length?r1(values.reduce((a,b)=>a+Number(b),0)/values.length):null}
+function tot(sh,i){if(sh.kind==="ex"){const linked=detailedExerciseAverage(sh,i);if(linked!==null)return linked}const r=sh.v[i];if(!r||r.every(x=>x===""||x==null))return null;if(sh.kind=="month")return r1((+r[0]||0)+(+r[1]||0)+(pr(sh,i)===""?0:+pr(sh,i)||0));return r1(r.reduce((a,x)=>a+(+x||0),0))}
 function res(sh,t,i){if(t==null)return"";if(i!=null&&!complete(sh,i))return'<span class="mu">غير مكتمل</span>';return t>=maxOf(sh)*pass(sh.kind)-1e-9?'<span class="ok">ناجح</span>':'<span class="no">راسب</span>'}
 function stat(sh){const a=S.st.map((_,i)=>tot(sh,i)).filter(x=>x!=null);return[a.length?r1(a.reduce((x,y)=>x+y,0)/a.length):"–",a.length]}
 const title=sh=>sh.kind=="ex"?`تمرين ${sh.num}${sh.title?": "+sh.title:""}`:(sh.kind=="ce"||sh.kind=="mex")&&sh.date?sh.title+" · "+sh.date:sh.title;
 const inp=(sh,i,j,c,v,ai)=>`<td class="${ai===1||ai===true?"ai":(ai||"")}"><input type="number" inputmode="decimal" step="0.5" min="0" max="${c[1]}" value="${v??""}" data-s="${sh.id}" data-i="${i}" data-j="${j}"></td>`;
-function table(sh){const m=sh.kind=="month";let h=`<div class="wrap"><table><tr><th>ت</th><th>الطالبة</th>${sh.cols.map(c=>`<th>${esc(c[0])}<br>(${c[1]})</th>`).join("")}${m?"<th>العملي (40)<br>معدل التمارين والشفوي</th>":""}<th>المجموع (${maxOf(sh)})</th><th>النتيجة</th></tr>`;
-S.st.forEach((n,i)=>{const r=sh.v[i]||[],t=tot(sh,i),ai=(sh.ai||{})[i];h+=`<tr><td>${i+1}</td><td class="nm">${esc(n)}</td>${sh.cols.map((c,j)=>inp(sh,i,j,c,r[j],ai)).join("")}${m?`<td class="wk">${pr(sh,i)}</td>`:""}<td class="tot">${t??""}</td><td class="rs">${res(sh,t,i)}</td></tr>`});return h+"</table></div>"}
+function table(sh){const m=sh.kind=="month",exercise=sh.kind==="ex";let h=`<div class="wrap"><table><tr><th>ت</th><th>الطالبة</th>${sh.cols.map(c=>`<th>${esc(c[0])}<br>(${c[1]})</th>`).join("")}${m?"<th>العملي (40)<br>معدل التمارين والشفوي</th>":""}${exercise?'<th>التقييم التفصيلي (40)</th>':""}<th>المجموع (${maxOf(sh)})</th><th>النتيجة</th></tr>`;
+S.st.forEach((n,i)=>{const r=sh.v[i]||[],t=tot(sh,i),ai=(sh.ai||{})[i],detail=exercise?detailedExerciseAverage(sh,i):null;h+=`<tr><td>${i+1}</td><td class="nm">${esc(n)}</td>${sh.cols.map((c,j)=>inp(sh,i,j,c,r[j],ai)).join("")}${m?`<td class="wk">${pr(sh,i)}</td>`:""}${exercise?`<td class="wk">${detail??""}</td>`:""}<td class="tot">${t??""}</td><td class="rs">${res(sh,t,i)}</td></tr>`});return h+"</table></div>"}
 const cnt=sh=>{const c={p:0,a:0,e:0};S.st.forEach((_,i)=>c[(sh.att||{})[i]||"p"]++);return `حاضرات ${c.p} · غائبات ${c.a} · مجازات ${c.e}`};
 function drow(sh,i){const a=(sh.att||{})[i]||"p",r=sh.v[i]||[];
 return `<td>${i+1}</td><td class="nm">${esc(S.st[i])}</td><td><button class="st ${a}" onclick="cyc(this,'${sh.id}',${i})">${ST[a]}</button></td>${sh.cols.map((c,j)=>inp(sh,i,j,c,r[j],c[0]=="امتحان يومي"&&sh.hasExam&&(r[j]===""||r[j]==null)?"ms":0)).join("")}<td><input style="width:110px" data-n="${i}" data-s="${sh.id}" value="${esc((sh.nt||{})[i])}"></td>`}
@@ -350,7 +361,7 @@ function sumPage(){const D=S.sh.filter(s=>s.kind=="daily"),ab=(i,x)=>D.filter(d=
 S.st.forEach((n,i)=>{h+=`<tr><td class="nm" style="cursor:pointer;color:var(--pr)" onclick="openCard(${i})">${esc(n)}</td><td>${pc("ex",i)}</td><td>${pc("dm",i)}</td><td>${pc("month",i)}</td><td>${ab(i,"a")||""}</td><td>${ab(i,"e")||""}</td><td>${(S.lab||[]).filter(l=>l.nm==n).length||""}</td></tr>`});return h+"</table></div>"+pdfResultsSection()}
 
 function gradeDetailsPage(){return `<h2>التقييمات التفصيلية</h2><p class="sub">دفتر مرن للأقسام والأعمدة والدرجات. بياناته مرتبطة ببيانات التطبيق، وتدخل ضمن النسخ الاحتياطية والمزامنة المشفّرة.</p><iframe title="التقييمات التفصيلية" src="./grades.html" loading="eager" style="display:block;width:100%;height:1250px;border:1px solid var(--bd);border-radius:12px;background:var(--bg)"></iframe>`}
-function render(){mergeGradeBookFromStorage();$("#nav").innerHTML=navHtml();document.querySelectorAll("#nav a.on").forEach(a=>a.scrollIntoView({inline:"center",block:"nearest"}));const sh=V.id&&sh_(V.id);
+function render(){mergeGradeBookFromStorage();syncDetailedGradeBookToSheets();$("#nav").innerHTML=navHtml();document.querySelectorAll("#nav a.on").forEach(a=>a.scrollIntoView({inline:"center",block:"nearest"}));const sh=V.id&&sh_(V.id);
 $("main").innerHTML=(RO?`<div class="ro"><span>📁 أرشيف: ${esc(S.info.year)} — ${esc(S.info.subject)} (للقراءة فقط)</span><button onclick="exitArchive()">رجوع للسنة الحالية</button></div>`:"")+`<div class="ph"><b>${esc(S.info.school)}</b><br>اسم المدرس: ${esc(S.info.teacher)} · المادة: ${esc(S.info.subject)} · الصف: ${esc(S.info.cls)} · السنة: ${esc(S.info.year)}</div>`+"<section>"+(sh?detail(sh):V.tab=="par"||V.tab=="weak"?recPage(V.tab):V.tab=="cal"?calPage():V.tab=="h1"?halfPage(0):V.tab=="h2"?halfPage(1):V.tab=="ann"?annPage():V.tab=="home"?homePage():V.tab=="yr"?yrPage():V.tab=="mex"?mexPage():V.tab=="al"?alPage():V.tab=="card"?cardPage():V.tab=="rec"?recMatrix():V.tab=="sum"?sumPage():V.tab=="st"?stPage():V.tab=="gdetail"?gradeDetailsPage():listPage(V.tab))+"</section>";if(RO)document.querySelectorAll("main input,main select,main textarea").forEach(e=>{if(e.type!="file")e.disabled=true})}
 document.addEventListener("input",e=>{const el=e.target;if(el.dataset.pdfRow!=null){if(RO)return;const i=Number(el.dataset.pdfRow),field=el.dataset.pdfField,limits={absence:10,participation:8,dailyExamTotal:28,exerciseTotal:360,oralRaw:40,theory:40,affiliateOral:50,affiliateTheory:50},row=S.pdfResults&&S.pdfResults[i];if(!row||!(field in limits))return;let value=el.value===""?null:Number(el.value);if(value!==null&&(!Number.isFinite(value)||value<0)){el.value=row[field]??"";return}if(value!==null){value=Math.round(value);value=Math.min(limits[field],value);el.value=value}row[field]=value;const calculated=pdfResultCalc(row),tr=el.closest("tr");Object.entries(calculated).forEach(([key,val])=>{const cell=tr.querySelector(`[data-pdf-calc="${key}"]`);if(cell)cell.textContent=val??""});save();return}if(el.dataset.n!=null){const s0=sh_(el.dataset.s);(s0.nt=s0.nt||{})[el.dataset.n]=el.value;save();return}if(el.dataset.j==null)return;const sh=sh_(el.dataset.s),i=+el.dataset.i,j=+el.dataset.j,mx=sh.cols[j][1];let v=el.value;if(v!==""&&+v>mx){v=mx;el.value=mx}
 (sh.v[i]=sh.v[i]||sh.cols.map(()=>""))[j]=v===""?"":+v;if(sh.kind=="daily"&&sh.cols[j][0]=="امتحان يومي"){sh.hasExam=true;const e=$("#exm");if(e)e.innerHTML=exmHtml(sh);el.closest("td").classList.remove("ms")}if(sh.ai&&sh.ai[i]){delete sh.ai[i];el.closest("tr").querySelectorAll("td").forEach(td=>td.classList.remove("ai"))}
@@ -374,12 +385,21 @@ function add(k){
  }
 const t=$("#t-"+k).value.trim();if(!t)return toast(k=="ce"?"اكتبي اسم الامتحان":"اختاري التاريخ أو الشهر");if((k=="dm"||k=="month")&&S.sh.some(s=>s.kind==k&&s.mo==t))return toast("هذا الشهر موجود");const sh=mk(k,t,0);if(k=="dm"||k=="month"){sh.mo=t;sh.title="شهر "+t}if(k=="ce"){sh.date=$("#d-ce").value;sh.cols=[["الدرجة",+$("#m-ce").value||10]]}S.sh.push(sh);save();go(k,sh.id);toast("تمت الإضافة والحفظ ✓ — أدخلي الدرجات بالاسم والدرجة")}
 function del(id){if(pd!=id){pd=id;return toast("اضغطي حذف مرة ثانية للتأكيد (ينتقل للمحذوفات ويمكن استرجاعه)")}const sh=sh_(id);snap("قبل حذف "+title(sh));S.trash.push({id:"t"+Date.now(),type:"sh",obj:sh,at:Date.now()});S.sh=S.sh.filter(s=>s.id!=id);PD.push("s_"+id);pd=null;if(sh.kind=="mex"){dropType(sh.mo,sh.t);syncMonth(sh.mo)}save();go(sh.kind==="daily"?dailyTab(sh):sh.kind)}
-function pullDM(id,q){const s=sh_(id),D=S.sh.filter(x=>x.kind=="daily"&&(x.title||"").startsWith(s.mo)),C=S.sh.filter(x=>x.kind=="mex"&&x.t=="d"&&x.mo==s.mo);if(!D.length&&!C.length)return q?0:toast("ما اكو حصص أو امتحانات بهذا الشهر");
-const idx=(d,n)=>d.cols.findIndex(c=>c[0]==n),avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,gv=(d,i,j)=>{const x=j<0?null:(d.v[i]||[])[j];return x===""||x==null?null:+x/d.cols[j][1]};
-S.st.forEach((_,i)=>{const r=s.v[i]=s.v[i]||s.cols.map(()=>"");if(D.length){const ab=D.filter(d=>(d.att||{})[i]=="a").length;r[0]=r1(s.cols[0][1]*(1-ab/D.length))}
-[["السلوك",1],["المشاركات",2],["جلب المستلزمات",3]].forEach(([n,k])=>{const m=avg(D.map(d=>gv(d,i,idx(d,n))).filter(x=>x!=null));if(m!=null)r[k]=r1(m*s.cols[k][1])});
-const p=[],cm=[];D.forEach(d=>["التقييم اليومي","واجب بيتي","امتحان يومي"].forEach(n=>{const x=gv(d,i,idx(d,n));if(x!=null)p.push(x);else if(n=="امتحان يومي"&&d.hasExam){const c=chAvg(i);if(c!=null){p.push(c);cm.push(d.title)}}}));(s.comp=s.comp||{})[i]=cm;C.forEach(c=>{const x=gv(c,i,0);if(x!=null)p.push(x)});const m=avg(p);if(m!=null)r[4]=r1(m*s.cols[4][1])});
-const month=S.sh.find(x=>x.kind=="month"&&x.mo==s.mo);if(month){S.st.forEach((_,i)=>{const v=tot(s,i);if(v!=null){const r=month.v[i]=month.v[i]||month.cols.map(()=>"");r[1]=v}})}save();if(!q){render();toast(`تم الحساب من ${D.length} حصة و ${C.length} امتحان. الغياب يخصم والمجاز ما يخصم`)}}
+function pullDM(id,q){
+ const s=sh_(id),D=S.sh.filter(x=>x.kind==="daily"&&(x.title||"").startsWith(s.mo)),C=S.sh.filter(x=>x.kind==="mex"&&x.t==="d"&&x.mo===s.mo);
+ if(!D.length&&!C.length&&!s.gradeBookSyncCells)return q?0:toast("ما اكو حصص أو امتحانات بهذا الشهر");
+ const idx=(d,n)=>d.cols.findIndex(c=>c[0]===n),avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,gv=(d,i,j)=>{const x=j<0?null:(d.v[i]||[])[j];return x===""||x==null?null:+x/d.cols[j][1]};
+ const locked=(i,j)=>!!(s.gradeBookSyncCells&&Object.prototype.hasOwnProperty.call(s.gradeBookSyncCells,i+":"+j));
+ S.st.forEach((_,i)=>{
+  const r=s.v[i]=s.v[i]||s.cols.map(()=>"");
+  if(D.length&&!locked(i,0)){const ab=D.filter(d=>(d.att||{})[i]==="a").length;r[0]=r1(s.cols[0][1]*(1-ab/D.length))}
+  [["السلوك",1],["المشاركات",2],["جلب المستلزمات",3]].forEach(([n,k])=>{if(locked(i,k))return;const m=avg(D.map(d=>gv(d,i,idx(d,n))).filter(x=>x!=null));if(m!=null)r[k]=r1(m*s.cols[k][1])});
+  const p=[],cm=[];D.forEach(d=>["التقييم اليومي","واجب بيتي","امتحان يومي"].forEach(n=>{const x=gv(d,i,idx(d,n));if(x!=null)p.push(x);else if(n==="امتحان يومي"&&d.hasExam){const c=chAvg(i);if(c!=null){p.push(c);cm.push(d.title)}}}));
+  (s.comp=s.comp||{})[i]=cm;C.forEach(c=>{const x=gv(c,i,0);if(x!=null)p.push(x)});const m=avg(p);if(m!=null&&!locked(i,4))r[4]=r1(m*s.cols[4][1]);
+ });
+ const month=S.sh.find(x=>x.kind==="month"&&x.mo===s.mo);if(month){S.st.forEach((_,i)=>{const v=tot(s,i);if(v!=null){const r=month.v[i]=month.v[i]||month.cols.map(()=>"");r[1]=v}})}
+ save();if(!q){render();toast("تم الحساب من "+D.length+" حصة و "+C.length+" امتحان. الغياب يخصم والمجاز ما يخصم")}
+}
 function pull(id){const s=sh_(id),m=s.mo||"",E=S.sh.filter(x=>x.kind=="ex"&&(x.date||"").startsWith(m)),d=S.sh.find(x=>x.kind=="dm"&&x.mo==m);
 S.st.forEach((_,i)=>{const r=s.v[i]=s.v[i]||s.cols.map(()=>"");const e=E.map(x=>tot(x,i)).filter(x=>x!=null);if(e.length)r[2]=r1(e.reduce((a,b)=>a+b,0)/e.length);if(d){const dy=tot(d,i);if(dy!=null)r[1]=dy}});
 save();render();toast(`سُحبت التمارين من ${E.length} تمرين (اللي تاريخ تقييمها بهذا الشهر)`)}
@@ -387,8 +407,12 @@ function syncDerivedForSheet(sh){
  if(!sh)return;
  if(sh.kind==="mex"){syncMonth(sh.mo);return}
  if(sh.kind==="daily"){
-  const mo=String(sh.title||"").slice(0,7),d=S.sh.find(x=>x.kind==="dm"&&x.mo===mo);
-  if(d)pullDM(d.id,1);
+  const mo=String(sh.title||"").slice(0,7),A=S.gradeBook;
+  if(A&&Array.isArray(A.secs)){
+   A.secs.filter(sc=>detailedCategory(sc)==="daily"&&detailedMonthCode(A,sc)===mo).forEach(sc=>syncAttendanceToGradeBook(A,sc,mo));
+   syncDetailedGradeBookToSheets(mo);
+  }
+  const d=S.sh.find(x=>x.kind==="dm"&&x.mo===mo);if(d)pullDM(d.id,1);
   return;
  }
 }
@@ -931,11 +955,20 @@ function absSum(){const D=S.sh.filter(s=>s.kind=="daily").sort((a,b)=>a.title>b.
 return `<h3 style="margin:16px 0 4px">ملخص الغياب والمجاز</h3><p class="sub">اضغطي التاريخ لفتح صفحة المحاضرة.</p>${exBtns("#abs")}<div class="wrap" id="abs"><table><tr><th>الطالبة</th><th>غياب</th><th>تواريخ الغياب</th><th>مجاز</th><th>تواريخ المجاز</th></tr>${R.map(r=>`<tr><td class="nm">${esc(r.n)}</td><td>${r.a.length||""}</td><td>${r.a.map(L).join("، ")}</td><td>${r.e.length||""}</td><td>${r.e.map(L).join("، ")}</td></tr>`).join("")||'<tr><td colspan="5">الكل حاضرات</td></tr>'}</table></div>`}
 const MX={w:["النظري",40],o:["الشفوي",40],e:["التمارين",40],d:["اليومي",4]};
 const gx=(x,i)=>{const r=x.v[i],v=r&&r[0];return v===""||v==null?null:+v};
-function syncMonth(mo){if(!mo)return;const X=S.sh.filter(x=>x.kind=="mex"&&x.mo==mo);if(!X.length)return;
-let m=S.sh.find(x=>x.kind=="month"&&x.mo==mo);if(!m){m=mk("month","شهر "+mo,0);m.mo=mo;S.sh.push(m)}
-const T=t=>X.filter(x=>x.t==t),put=(L,j,r,i)=>{if(!L.length)return;const a=L.map(x=>[gx(x,i),maxOf(x)]).filter(z=>z[0]!=null);r[j]=a.length?r1(a.reduce((s,b)=>s+b[0]/b[1],0)/a.length*m.cols[j][1]):""};
-S.st.forEach((_,i)=>{const r=m.v[i]=m.v[i]||m.cols.map(()=>"");put(T("w"),0,r,i);put(T("e"),2,r,i);put(T("o"),3,r,i)});
-if(T("d").length){let d=S.sh.find(x=>x.kind=="dm"&&x.mo==mo);if(!d){d=mk("dm","شهر "+mo,0);d.mo=mo;S.sh.push(d)}pullDM(d.id,1)}save()}
+function syncMonth(mo){
+ if(!mo)return;
+ const X=S.sh.filter(x=>x.kind==="mex"&&x.mo==mo),daily=S.sh.find(x=>x.kind==="dm"&&x.mo===mo);
+ if(!X.length&&!daily)return;
+ let m=S.sh.find(x=>x.kind==="month"&&x.mo==mo);if(!m){m=mk("month","شهر "+mo,0);m.mo=mo;S.sh.push(m)}
+ const T=t=>X.filter(x=>x.t==t),put=(L,j,r,i)=>{if(!L.length)return;const a=L.map(x=>[gx(x,i),maxOf(x)]).filter(z=>z[0]!=null);r[j]=a.length?r1(a.reduce((s,b)=>s+b[0]/b[1],0)/a.length*m.cols[j][1]):""};
+ S.st.forEach((_,i)=>{
+  const r=m.v[i]=m.v[i]||m.cols.map(()=>"");
+  put(T("w"),0,r,i);put(T("e"),2,r,i);put(T("o"),3,r,i);
+  if(daily&&!T("d").length){const value=tot(daily,i);if(value!==null)r[1]=Math.max(0,Math.min(m.cols[1][1],value))}
+ });
+ if(T("d").length){let d=daily;if(!d){d=mk("dm","شهر "+mo,0);d.mo=mo;S.sh.push(d)}pullDM(d.id,1)}
+ save();
+}
 function addMex(){const date=$("#d-mex").value,t=mexT,mx=+$("#m-mex").value||MX[t][1];if(!date)return toast("اختاري تاريخ الامتحان");const mo=date.slice(0,7),sh=mk("mex",MX[t][0]+" — شهر "+mo,0);sh.cols=[["الدرجة",mx]];sh.mo=mo;sh.t=t;sh.date=date;S.sh.push(sh);save();go("mex",sh.id);toast("تمت الإضافة والحفظ ✓ — الشهر يُحدد تلقائياً من التاريخ")}
 function xbar(kind,f){const L=S.sh.filter(s=>s.kind==kind&&(!f||f(s))).sort((a,b)=>(b.date||b.mo||"")>(a.date||a.mo||"")?1:-1);if(!L.length)return"";return `<div class="lec"><b>إضافة سريعة بالاسم والدرجة</b><div class="add" style="align-items:center"><select id="qx">${L.map(s=>`<option value="${s.id}">${esc(title(s))} (${s.cols[0][1]})</option>`).join("")}</select><input id="qn" list="dl" placeholder="اسم الطالبة" autocomplete="off">${dlist()}<input id="qg" type="number" inputmode="decimal" step="0.5" placeholder="الدرجة" style="max-width:90px;flex:none"><button onclick="qaddX()">إضافة</button></div></div>`}
 function qaddX(){const sh=sh_($("#qx").value);if(!sh)return toast("اختاري الامتحان");const i=who($("#qn").value);if(i<0)return;const g=$("#qg").value;if(g==="")return toast("اكتبي الدرجة");const v=Math.min(Math.max(+g,0),sh.cols[0][1]);(sh.v[i]=sh.v[i]||[""])[0]=v;if(sh.kind=="mex"||sh.kind=="daily"||sh.kind=="ex")syncDerivedForSheet(sh);save();toast(`${S.st[i]} ← ${title(sh)}: ${v}`);const sel=sh.id,nx=S.st[(i+1)%S.st.length];rr();$("#qx").value=sel;$("#qn").value=nx;$("#qg").focus()}
@@ -1019,6 +1052,159 @@ return cols.map(c=>{if(!!c.xo!==X)return null;const v=legacyNumber((s.v||{})[c.i
 function legacyMatchStudents(A){const base=(A.secs||[]).find(s=>s.stu&&s.stu.length)||{stu:[]};const used={};return (base.stu||[]).map((s,i)=>{const n=legacyNorm(s.n);let ix=S.st.findIndex(x=>legacyNorm(x)===n);if(ix<0&&n){const hits=S.st.map((x,j)=>({x,j})).filter(o=>{const q=legacyNorm(o.x);return q&&(q.includes(n)||n.includes(q))});if(hits.length===1)ix=hits[0].j}if(ix>=0&&used[ix])ix=-1;if(ix>=0)used[ix]=1;return ix})}
 function legacyBreakdown(A,sections,match){return sections.filter(Boolean).map(sc=>({name:sc.name||"قسم قديم",target:+sc.target||0,cols:(sc.cols||[]).map(c=>({name:c.t||"درجة",max:+c.d||0,weight:+c.p||0,type:c.ty||"n"})),rows:(sc.stu||[]).map((s,j)=>({name:s.n||"",mapped:match[j]??-1,exempt:!!s.x,values:(sc.cols||[]).map(c=>(s.v||{})[c.id]??""),total:(legacyCalc(A,sc,j,0)||{}).tot??null}))}))}
 function legacyMonthCode(A){const names=(A.secs||[]).map(s=>s.name||"").join(" ");const found=names.match(/20\d{2}-(0[1-9]|1[0-2])/);return found?found[0]:""}
+
+function detailedMonthCode(A,sc){
+ const fields=[sc&&sc.mo,sc&&sc.month,sc&&sc.assessmentMonth,sc&&sc.date,sc&&sc.title,sc&&sc.name].filter(Boolean).join(" ");
+ let found=fields.match(/20\d{2}-(0[1-9]|1[0-2])/);if(found)return found[0];
+ const n=legacyNorm(fields),m=n.match(/(?:الشهر|شهر)\s*(الاول|اول|الثاني|ثاني|الثالث|ثالث|الرابع|رابع|1|2|3|4)/);
+ let ord=-1;if(m){const w=m[1];ord=/^(الاول|اول|1)$/.test(w)?0:/^(الثاني|ثاني|2)$/.test(w)?1:/^(الثالث|ثالث|3)$/.test(w)?2:3}
+ const valid=v=>/^20\d{2}-(0[1-9]|1[0-2])$/.test(String(v||""));
+ if(ord>=0&&S.cal&&Array.isArray(S.cal.m)&&valid(S.cal.m[ord]))return S.cal.m[ord];
+ const bookCodes=[...new Set((A&&A.secs||[]).map(x=>{const q=[x.mo,x.month,x.assessmentMonth,x.date,x.name,x.title].filter(Boolean).join(" ").match(/20\d{2}-(0[1-9]|1[0-2])/);return q?q[0]:""}).filter(Boolean))];
+ if(bookCodes.length===1)return bookCodes[0];
+ const appCodes=[...new Set((S.sh||[]).filter(x=>["mex","month","dm"].includes(x.kind)).map(x=>x.mo).filter(valid))];
+ if(appCodes.length===1)return appCodes[0];
+ const configured=(S.cal&&Array.isArray(S.cal.m)?S.cal.m:[]).filter(valid);
+ return configured.length===1?configured[0]:"";
+}
+function detailedCategory(sc){
+ const n=legacyNorm(sc&&sc.name||"");
+ if(/النتيجهالنهائيه|نتيجهنهائيه|درجهالعملي/.test(n))return "";
+ if(/بطاقهالعمل|التمارين/.test(n))return "e";
+ if(/الشفوي|شفهي/.test(n))return "o";
+ if(/النظري|التحريري/.test(n))return "w";
+ if(/اليومي/.test(n))return "daily";
+ return "";
+}
+function detailedSourceIndex(sc,si){
+ const name=legacyNorm(sc&&sc.stu&&sc.stu[si]&&sc.stu[si].n||"");
+ if(!name)return -1;
+ return S.st.findIndex(x=>legacyNorm(x)===name);
+}
+function setDerivedCell(sh,i,j,raw){
+ sh.v=sh.v||{};sh.v[i]=sh.v[i]||sh.cols.map(()=>"");
+ const key=i+":"+j,sync=sh.gradeBookSyncCells||(sh.gradeBookSyncCells={});
+ const tracked=Object.prototype.hasOwnProperty.call(sync,key),current=sh.v[i][j];
+ if(tracked&&current!==sync[key]){delete sync[key];return false}
+ if(!tracked&&current!==""&&current!==null&&current!==undefined)return false;
+ let next="";
+ if(raw!==null&&raw!==undefined&&raw!==""&&Number.isFinite(Number(raw)))next=Math.max(0,Math.min(Number(sh.cols[j]&&sh.cols[j][1])||0,r1(Number(raw))));
+ const changed=current!==next;
+ if(changed)sh.v[i][j]=next;
+ if(next==="")delete sync[key];else sync[key]=next;
+ return changed;
+}
+function syncAttendanceToGradeBook(A,sc,code){
+ if(!sc||!code||!Array.isArray(sc.cols)||!Array.isArray(sc.stu))return false;
+ const lessons=S.sh.filter(x=>x.kind==="daily"&&String(x.title||"").slice(0,7)===code);
+ if(!lessons.length)return false;
+ let cidx=sc.cols.findIndex(c=>c.ty==="a"&&/حضور|غياب|attendance/.test(legacyNorm(c.t||"")));
+ if(cidx<0)cidx=sc.cols.findIndex(c=>c.ty==="a");
+ if(cidx<0)return false;
+ const c=sc.cols[cidx],max=legacyD(c);let changed=false;
+ sc.attendanceSyncValues=sc.attendanceSyncValues||{};
+ sc.stu.forEach((stu,si)=>{
+  const mi=detailedSourceIndex(sc,si);if(mi<0)return;
+  const absent=lessons.reduce((n,lesson)=>n+((lesson.att||{})[mi]==="a"?1:0),0);
+  const next=Math.min(max,absent),current=(stu.v||{})[c.id],tracked=Object.prototype.hasOwnProperty.call(sc.attendanceSyncValues,si);
+  if(tracked&&current!==sc.attendanceSyncValues[si]){delete sc.attendanceSyncValues[si];return}
+  if(!tracked&&current!==""&&current!==null&&current!==undefined)return;
+  stu.v=stu.v||{};if(current!==next){stu.v[c.id]=next;changed=true}
+  sc.attendanceSyncValues[si]=next;
+ });
+ if(changed){A.savedAt=Date.now();S.gradeBook=A}
+ return changed;
+}
+function syncDailySectionToMain(A,sc,code){
+ let dm=S.sh.find(x=>x.kind==="dm"&&x.mo===code),changed=false;
+ if(!dm){dm=mk("dm","شهر "+code,0);dm.mo=code;dm.gradeBookSourceId=sc.id;S.sh.push(dm);changed=true}
+ const labels=[[/حضور|غياب|attendance/i,0],[/سلوك/i,1],[/مشارك/i,2],[/كتاب|مستلزم/i,3],[/امتحان|واجب/i,4]],fallback=[0,1,3,2,4];
+ sc.stu.forEach((stu,si)=>{
+  const mi=detailedSourceIndex(sc,si);if(mi<0)return;
+  const got=legacyPartialScores(A,sc,si);
+  labels.forEach(([rx,dest])=>{
+   let src=sc.cols.findIndex(c=>rx.test(String(c.t||"")));
+   if(src<0&&sc.cols.length===5)src=fallback[dest];
+   const value=src>=0?got[src]:null;
+   if(dest>=dm.cols.length)return;
+   if(setDerivedCell(dm,mi,dest,value))changed=true;
+  });
+ });
+ dm.gradeBookSourceId=sc.id;
+ return changed;
+}
+function syncDetailedExerciseRecords(A,sc,code){
+ let changed=false;
+ (sc.cols||[]).forEach(col=>{
+  const match=String(col.t||"").match(/(?:التمرين|تمرين)\s*(\d+)/);
+  if(!match)return;
+  const ex=S.sh.find(x=>x.kind==="ex"&&Number(x.num)===Number(match[1]));
+  if(!ex)return;
+  ex.gradeBookExerciseRecords=ex.gradeBookExerciseRecords||{};
+  let record=ex.gradeBookExerciseRecords[sc.id];
+  if(!record){record={name:sc.name||"التقييم التفصيلي",mo:code,values:{}};ex.gradeBookExerciseRecords[sc.id]=record;changed=true}
+  record.name=sc.name||record.name;record.mo=code;record.values=record.values||{};
+  sc.stu.forEach((stu,si)=>{
+   const mi=detailedSourceIndex(sc,si);if(mi<0)return;
+   const raw=legacyNumber((stu.v||{})[col.id]);
+   const value=raw===null?null:Math.max(0,Math.min(40,r1(raw/legacyD(col)*40)));
+   const old=record.values[mi];
+   if(value===null){if(Object.prototype.hasOwnProperty.call(record.values,mi)){delete record.values[mi];changed=true}}
+   else if(old!==value){record.values[mi]=value;changed=true}
+  });
+ });
+ return changed;
+}
+function syncDetailedExamSection(A,sc,code,type){
+ let dest=S.sh.find(x=>x.kind==="mex"&&x.gradeBookSourceId===sc.id),created=false;
+ if(!dest){
+  const candidates=S.sh.filter(x=>x.kind==="mex"&&x.mo===code&&x.t===type&&!x.gradeBookSourceId);
+  dest=candidates.find(x=>!Object.values(x.v||{}).some(r=>Array.isArray(r)&&r.some(v=>v!==""&&v!==null&&v!==undefined)))||null;
+ }
+ if(!dest){
+  const id="gbmex-"+type+"-"+String(sc.id||legacyHash(sc.name||"")).replace(/[^a-zA-Z0-9_-]/g,"").slice(0,48);
+  dest={id:id,kind:"mex",title:sc.name||({w:"النظري",o:"الشفوي",e:"التمارين"}[type]),cols:[["الدرجة",40]],v:{},mo:code,t:type,gradeBookSourceId:sc.id,gradeBookDerived:true};
+  const ord=(function(){const n=legacyNorm(sc.name||""),m=n.match(/(?:الشهر|شهر)\s*(الاول|اول|الثاني|ثاني|الثالث|ثالث|الرابع|رابع|1|2|3|4)/);return !m?-1:/^(الاول|اول|1)$/.test(m[1])?0:/^(الثاني|ثاني|2)$/.test(m[1])?1:/^(الثالث|ثالث|3)$/.test(m[1])?2:3})();
+  if(type==="w"&&ord>=0&&S.cal&&S.cal.t)dest.date=S.cal.t[ord]||"";
+  if((type==="o"||type==="e")&&ord>=0&&S.cal&&S.cal.o)dest.date=S.cal.o[ord]||"";
+  S.sh.push(dest);created=true;
+ }
+ dest.mo=code;dest.t=type;dest.gradeBookSourceId=sc.id;dest.gradeBookDerived=true;
+ if(!Array.isArray(dest.cols)||!dest.cols.length)dest.cols=[["الدرجة",40]];
+ let changed=created;
+ sc.stu.forEach((stu,si)=>{
+  const mi=detailedSourceIndex(sc,si);if(mi<0)return;
+  const result=legacyCalc(A,sc,si,0),target=Number(sc.target)>0?Number(sc.target):40;
+  const score=result&&target>0?Math.max(0,Math.min(40,result.tot*40/target)):null;
+  const max=Number(dest.cols[0]&&dest.cols[0][1])||40;
+  const value=score===null?null:score*max/40;
+  if(setDerivedCell(dest,mi,0,value))changed=true;
+ });
+ return changed;
+}
+function syncDetailedGradeBookToSheets(onlyCode){
+ const A=S.gradeBook;if(!A||!Array.isArray(A.secs)||!A.secs.length)return false;
+ let changed=false;const codes=new Set();
+ A.secs.forEach(sc=>{
+  const category=detailedCategory(sc),code=detailedMonthCode(A,sc);
+  if(!category||!code||(onlyCode&&code!==onlyCode))return;
+  codes.add(code);
+  if(category==="daily"){
+   if(syncAttendanceToGradeBook(A,sc,code))changed=true;
+   if(syncDailySectionToMain(A,sc,code))changed=true;
+  }else{
+   if(category==="e"&&syncDetailedExerciseRecords(A,sc,code))changed=true;
+   if(syncDetailedExamSection(A,sc,code,category))changed=true;
+  }
+ });
+ if(changed){
+  A.savedAt=Date.now();S.gradeBook=A;S.savedAt=Date.now();
+  codes.forEach(code=>syncMonth(code));
+  try{storeMainState(S)}catch(e){}
+ }
+ return changed;
+}
+
 function importLegacyGrades(A){
   if(!A||!Array.isArray(A.secs))throw new Error("not legacy");const raw=JSON.stringify(A),signature=legacyHash(raw);S.legacyImports=S.legacyImports||[];if(S.legacyImports.some(x=>x.signature===signature))return toast("هذا الملف سبق تحويله؛ لم أكرر الدرجات.");
   const secs=A.secs,by=(fn)=>secs.find(fn),daily=by(s=>/اليومي/.test(s.name||"")&&!/النتيجة/.test(s.name||"")),work=by(s=>/بطاقة العمل|التمارين/.test(s.name||"")&&!/درجة العملي/.test(s.name||"")),oral=by(s=>/الشفوي/.test(s.name||"")),theory=by(s=>/النظري/.test(s.name||"")&&!/النتيجة النهائية/.test(s.name||"")),combo=by(s=>/درجة العملي/.test(s.name||"")),finalSec=by(s=>/النتيجة النهائية/.test(s.name||""));
