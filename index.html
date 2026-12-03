@@ -334,7 +334,18 @@ const rows=S.pdfResults||[],max={absence:10,participation:8,dailyExamTotal:28,ex
 let h=`<div class="lec" style="margin-top:16px"><h3>كشف الدرجات المرفق — المرحلة الثالثة</h3><p class="sub">تعرض هذه الصفحة بيانات هذا الجهاز أو النسخة التي استُعيدت من الخزنة الخاصة؛ لا تُضمّن الأسماء والدرجات الأصلية في ملفات الموقع العامة.</p><div class="wrap"><table><thead><tr><th>ت</th><th>اسم الطالبة</th><th>الغيابات /10</th><th>المشاركات /8</th><th>مجموع الامتحانات اليومية /28</th><th>التقييم اليومي /20</th><th>مجموع التمارين /360</th><th>بطاقة العمل /20</th><th>الشفوي الخام /40</th><th>الشفوي /20</th><th>العملي /40</th><th>النظري /40</th><th>النتيجة /100</th><th>شفوي المنتسبة /50</th><th>نظري المنتسبة /50</th><th>نتيجة المنتسبة /100</th></tr></thead><tbody>`;
 rows.forEach((r,i)=>{const c=pdfResultCalc(r);h+=`<tr><td>${i+1}</td><td class="nm">${esc(r.name)}</td><td>${pdfResultInput(i,"absence",r.absence,max.absence)}</td><td>${pdfResultInput(i,"participation",r.participation,max.participation)}</td><td>${pdfResultInput(i,"dailyExamTotal",r.dailyExamTotal,max.dailyExamTotal)}</td><td data-pdf-calc="daily">${c.daily??""}</td><td>${pdfResultInput(i,"exerciseTotal",r.exerciseTotal,max.exerciseTotal)}</td><td data-pdf-calc="work">${c.work??""}</td><td>${pdfResultInput(i,"oralRaw",r.oralRaw,max.oralRaw)}</td><td data-pdf-calc="oral">${c.oral??""}</td><td data-pdf-calc="practical">${c.practical??""}</td><td>${pdfResultInput(i,"theory",r.theory,max.theory)}</td><td data-pdf-calc="final" class="tot">${c.final??""}</td><td>${pdfResultInput(i,"affiliateOral",r.affiliateOral,max.affiliateOral)}</td><td>${pdfResultInput(i,"affiliateTheory",r.affiliateTheory,max.affiliateTheory)}</td><td data-pdf-calc="affiliateFinal" class="tot">${c.affiliateFinal??""}</td></tr>`});
 h+=`</tbody></table></div><p class="sub">طريقة الاحتساب حسب أسفل الكشف: اليومي = 12×(10−الغيابات)/10 + 4×المشاركات/8 + 4×مجموع الامتحانات/28؛ بطاقة العمل = مجموع التمارين/360×20؛ الشفوي = الخام/40×20؛ العملي = بطاقة العمل + الشفوي؛ النتيجة = اليومي + العملي + النظري. نتيجة المنتسبة = الشفوي + النظري. تُقرّب النتائج إلى أقرب عدد صحيح.</p></div>`;
-return h}
+return h+pdfWorkbookDetailsSection()}
+function pdfWorkbookDetailsSection(){
+ const rec=S.workbookGradeRecord;
+ if(!rec||!Array.isArray(rec.sheets)||!rec.sheets.length)return "";
+ let h='<details class="lec"><summary>تفاصيل السجل الأصلي — التبويبات الستة</summary><p class="sub">نسخة محفوظة من بيانات ملف Excel المستورد. هذه الدرجات تبقى سجلاً مرجعياً مستقلاً عن التقييمات الجديدة التي تُدخلينها في التطبيق.</p>';
+ rec.sheets.forEach(sh=>{
+  h+='<details class="lec"><summary>'+esc(sh.name)+'</summary><div class="wrap"><table><thead><tr>'+sh.headers.map(x=>'<th>'+esc(String(x))+'</th>').join('')+'</tr></thead><tbody>';
+  sh.rows.forEach(row=>{h+='<tr>'+row.map(v=>'<td>'+(v===null||v===""?"—":esc(String(v)))+'</td>').join('')+'</tr>'});
+  h+='</tbody></table></div></details>';
+ });
+ return h+'</details>';
+}
 function sumPage(){const D=S.sh.filter(s=>s.kind=="daily"),ab=(i,x)=>D.filter(d=>(d.att||{})[i]==x).length;let h=`<h2>ملخص الطالبات</h2><p class="sub">معدل كل طالبة بالنسبة المئوية، وعدد الغيابات والمجاز.</p><div class="wrap"><table><tr><th>الطالبة</th><th>التمارين</th><th>التقييم اليومي</th><th>الشهري</th><th>غياب</th><th>مجاز</th><th>بدون لاب كوت</th></tr>`;
 S.st.forEach((n,i)=>{h+=`<tr><td class="nm" style="cursor:pointer;color:var(--pr)" onclick="openCard(${i})">${esc(n)}</td><td>${pc("ex",i)}</td><td>${pc("dm",i)}</td><td>${pc("month",i)}</td><td>${ab(i,"a")||""}</td><td>${ab(i,"e")||""}</td><td>${(S.lab||[]).filter(l=>l.nm==n).length||""}</td></tr>`});return h+"</table></div>"+pdfResultsSection()}
 
@@ -429,13 +440,17 @@ async function importOriginalRosterFile(file){
   if(!nm||!pm)throw new Error("لم أجد بيانات الأسماء وكشف الدرجات. اختاري index.html من المستودع الخاص الأصلي.");
   const names=JSON.parse(nm[1]).split(",");
   const rows=JSON.parse(pm[1]);
+  const wm=source.match(/const\\s+WORKBOOK_GRADE_SHEETS\\s*=\\s*(\\{[\\s\\S]*?\\})\\s*;/);
+  const workbookRecord=wm?JSON.parse(wm[1]):null;
   if(names.length!==33||new Set(names).size!==33||rows.length!==33||!rows.every((r,i)=>Array.isArray(r)&&r.length===9&&typeof r[0]==="string"&&(r[0]===names[i]||(i===7&&names[i].startsWith(r[0]+" ")))&&r.slice(1).every(v=>v===null||(typeof v==="number"&&Number.isFinite(v)&&v>=0))))throw new Error("الملف لا يحتوي قائمة أصلية مكتملة ومتطابقة من 33 طالبة.");
+  if(workbookRecord&&(!Array.isArray(workbookRecord.sheets)||workbookRecord.sheets.length!==6||!workbookRecord.sheets.every(sh=>typeof sh.name==="string"&&Array.isArray(sh.headers)&&sh.headers.length>0&&Array.isArray(sh.rows)&&sh.rows.length===33&&sh.rows.every(row=>Array.isArray(row)&&row.length===sh.headers.length&&row.every(v=>v===null||typeof v==="string"||(typeof v==="number"&&Number.isFinite(v)))))))throw new Error("تفاصيل السجل غير مكتملة أو لا تطابق بنية التبويبات الستة.");
   if(!Array.isArray(S.st)||S.st.length!==33)throw new Error("عدد الطالبات في التطبيق ليس 33؛ أوقفت الاستيراد حتى لا تختلط الدرجات.");
   if(!confirm("تم التحقق من 33 اسماً و33 سجل درجات. سيُستبدل كشف الدرجات المرفق وتُحدّث أسماء الطالبات بحسب ترتيبهن، مع الإبقاء على درجات التمارين والتقييمات الحالية في صفوفها. متابعة؟"))return;
   const next=JSON.parse(JSON.stringify(S));
   const nameMap=new Map(next.st.map((name,i)=>[name,names[i]]));
   next.st=names.slice();
   next.pdfResults=rows.map((r,i)=>({name:names[i],absence:r[1],participation:r[2],dailyExamTotal:r[3],exerciseTotal:r[4],oralRaw:r[5],theory:r[6],affiliateOral:r[7],affiliateTheory:r[8]}));
+  if(workbookRecord)next.workbookGradeRecord=workbookRecord;
   ["par","weak"].forEach(k=>(next[k]||[]).forEach(x=>{if(nameMap.has(x.nm))x.nm=nameMap.get(x.nm)}));
   (next.lab||[]).forEach(x=>{if(nameMap.has(x.nm))x.nm=nameMap.get(x.nm)});
   next.savedAt=Date.now();
@@ -472,9 +487,9 @@ async function downloadCurrentExcel(){mergeGradeBookFromStorage();return deliver
 function useSnap(at){const x=snaps().find(a=>a.at==at);if(!x)return;snap("قبل الاسترجاع");S=mig(JSON.parse(x.d));save();go("st");toast("تم الاسترجاع من النسخة")}
 function stPage(){const sn=snaps().reverse();return `<h2>الطالبات والحفظ والنسخ</h2><p class="sub">الدرجات تنحفظ تلقائياً على هذا الجهاز والمتصفح. خذي نسخة احتياطية قبل تغيير الجهاز أو المتصفح. الاستيراد يتعرف تلقائياً على النسخة القديمة ويحوّل درجاتها إلى صفحات الدرجات والنتائج هنا.</p>
 <details><summary>استعادة الأسماء الأصلية وكشف الدرجات من الملف الخاص</summary><div style="padding:0 12px 10px">
-<p class="sub">هذه الخطوة تنقل الأسماء وكشف الدرجات الأصليين من الملف الخاص إلى هذا الجهاز فقط. افتحي ملف <a href="https://github.com/lalahhemm2000-hub/-student-followup-/blob/main/index.html" target="_blank" rel="noopener">index.html في المستودع الخاص</a>، ونزّليه على الموبايل، ثم اختاريه من هنا. لا تختاري ملف index.html الموجود في المستودع العام؛ فهو قالب بلا أسماء.</p>
-<label class="btn btn2">اختيار ملف index.html الأصلي<input type="file" accept=".html,text/html" hidden onchange="importOriginalRosterFile(this.files[0]);this.value=''"></label>
-<p class="sub">يُقرأ الملف داخل المتصفح ولا يُرفع إلى GitHub. الاستيراد يحدّث أسماء الطالبات وكشف الدرجات المرفق، ويحافظ على درجات التمارين والتقييمات الموجودة وفق ترتيب الطالبات نفسه. تُحفظ نسخة احتياطية محلية قبل الاستبدال.</p>
+<p class="sub">اختاري ملف HTML الخاص بسجل الدرجات الذي جهزته لك، ثم سيُقرأ على هذا الجهاز فقط. لا تُرفع الأسماء أو الدرجات إلى مستودع GitHub العام.</p>
+<label class="btn btn2">اختيار ملف سجل الدرجات<input type="file" accept=".html,text/html" hidden onchange="importOriginalRosterFile(this.files[0]);this.value=''"></label>
+<p class="sub">يُستورد كشف النتيجة مع تفاصيل التبويبات الستة، وتُحفظ نسخة احتياطية محلية قبل الاستبدال. تبقى بيانات السجل المستورد منفصلة عن التقييمات الجديدة.</p>
 </div></details>
 <details><summary>مزامنة مشفّرة بين الموبايلات (GitHub)</summary><div style="padding:0 12px 10px">
 <p class="sub">تُحفظ النسخة المشفّرة داخل مستودع GitHub خاص مستقل مخصص للخزنة. أنشئي مستودعاً خاصاً باسم student-followup-vault، وفعّلي README حتى يكون فرع main موجوداً. لا تستخدمي مستودع التطبيق العام أو المستودع الذي يحتوي ملفاتك وبياناتك الأصلية.</p><p class="sub">أدخلي رمزاً محدوداً بهذا المستودع فقط وكلمة تشفير قوية نفسها على كل جهاز. تُشفّر البيانات قبل رفعها، والمزامنة تحتاج اتصالاً بالإنترنت.</p>
