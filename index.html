@@ -463,22 +463,24 @@ function importWorkbookGradeSections(main,record,previousNames,newNames){
  const round=v=>Math.round(v);
  for(let i=0;i<newNames.length;i++){
   const dr=daily.rows[i],er=work.rows[i],or=oral.rows[i],tr=theory.rows[i],pr=practical.rows[i],fr=finalSheet.rows[i];
-  const absence=number(dr,d.absence,10,"الغيابات للطالبة "+newNames[i],true);
-  const participation=number(dr,d.participation,8,"المشاركات للطالبة "+newNames[i],true);
-  const exam=number(dr,d.exam,28,"مجموع الامتحانات للطالبة "+newNames[i],true);
-  const ex=exCols.map((j,n)=>number(er,j,40,"التمرين "+(n+1)+" للطالبة "+newNames[i],true));
-  const oralParts=[number(or,o.discussion,15,"المناقشة للطالبة "+newNames[i],false),number(or,o.steps,15,"خطوات العمل للطالبة "+newNames[i],false),number(or,o.uniform,5,"بدلة العمل للطالبة "+newNames[i],false),number(or,o.time,5,"الزمن للطالبة "+newNames[i],false)];
   const affO=number(or,o.affiliate,50,"شفوي المنتسبة للطالبة "+newNames[i],false);
-  const normalTheory=number(tr,t.normal,40,"النظري للطالبة "+newNames[i],false);
   const affT=number(tr,t.affiliate,50,"نظري المنتسبة للطالبة "+newNames[i],false);
   const affiliate=affO!==null||affT!==null;
+  const absence=number(dr,d.absence,10,"الغيابات للطالبة "+newNames[i],!affiliate);
+  const participation=number(dr,d.participation,8,"المشاركات للطالبة "+newNames[i],!affiliate);
+  const exam=number(dr,d.exam,28,"مجموع الامتحانات للطالبة "+newNames[i],!affiliate);
+  const ex=exCols.map((j,n)=>number(er,j,40,"التمرين "+(n+1)+" للطالبة "+newNames[i],!affiliate));
+  const oralParts=[number(or,o.discussion,15,"المناقشة للطالبة "+newNames[i],false),number(or,o.steps,15,"خطوات العمل للطالبة "+newNames[i],false),number(or,o.uniform,5,"بدلة العمل للطالبة "+newNames[i],false),number(or,o.time,5,"الزمن للطالبة "+newNames[i],false)];
+  const normalTheory=number(tr,t.normal,40,"النظري للطالبة "+newNames[i],false);
   affiliateFlags.push(affiliate);
   if(affiliate){
    if(affO===null||affT===null)throw new Error("بيانات المنتسبة "+newNames[i]+" غير مكتملة في الشفوي أو النظري.");
    const got=number(fr,f.total,100,"النتيجة النهائية للمنتسبة "+newNames[i],true);
-   if(round(affO+affT)!==round(got))throw new Error("نتيجة المنتسبة لا تتطابق مع الشفوي والنظري للطالبة "+newNames[i]+".");
+   const finalAO=number(fr,f.affiliateOral,50,"شفوي المنتسبة في النتيجة النهائية للطالبة "+newNames[i],true);
+   const finalAT=number(fr,f.affiliateTheory,50,"نظري المنتسبة في النتيجة النهائية للطالبة "+newNames[i],true);
+   if(round(affO+affT)!==round(got)||round(finalAO)!==round(affO)||round(finalAT)!==round(affT))throw new Error("نتيجة المنتسبة لا تتطابق مع الشفوي والنظري للطالبة "+newNames[i]+".");
   }else{
-   if(ex.some(v=>v===null)||oralParts.some(v=>v===null)||normalTheory===null)throw new Error("بعض درجات الطالبة "+newNames[i]+" ناقصة في بطاقة العمل أو الشفوي أو النظري.");
+   if(absence===null||participation===null||exam===null||ex.some(v=>v===null)||oralParts.some(v=>v===null)||normalTheory===null)throw new Error("بعض درجات الطالبة "+newNames[i]+" ناقصة في اليومي أو بطاقة العمل أو الشفوي أو النظري.");
    const daily20=round(12*(10-absence)/10+4*participation/8+4*exam/28);
    const work20=round(ex.reduce((a,b)=>a+b,0)/360*20);
    const oral20=round(oralParts.reduce((a,b)=>a+b,0)/40*20);
@@ -571,7 +573,7 @@ function importWorkbookGradeSections(main,record,previousNames,newNames){
   {id:"wb_f_aff_theory",t:"نظري المنتسبات /50",ty:"l",ref:theorySec.id,p:50,xo:true}
  ]);
  const fill=(sec,values,flags)=>{sec.stu=newNames.map((name,i)=>({n:name,x:!!flags[i],v:values[i]}))};
- fill(dailySec,dailyRows.map(r=>({wb_d_abs:r.absence,wb_d_part:r.participation,wb_d_exam:r.exam})),newNames.map(()=>false));
+ fill(dailySec,dailyRows.map(r=>({wb_d_abs:r.absence===null?"":r.absence,wb_d_part:r.participation===null?"":r.participation,wb_d_exam:r.exam===null?"":r.exam})),affiliateFlags);
  fill(exerciseSec,exerciseRows.map(r=>Object.fromEntries(r.map((v,i)=>["wb_ex_"+(i+1),v===null?"":v]))),affiliateFlags);
  fill(oralSec,oralRows.map(r=>({wb_o_disc:r.parts[0]===null?"":r.parts[0],wb_o_steps:r.parts[1]===null?"":r.parts[1],wb_o_uniform:r.parts[2]===null?"":r.parts[2],wb_o_time:r.parts[3]===null?"":r.parts[3],wb_o_aff:r.affiliate===null?"":r.affiliate})),affiliateFlags);
  fill(practicalSec,newNames.map(()=>({})),affiliateFlags);
