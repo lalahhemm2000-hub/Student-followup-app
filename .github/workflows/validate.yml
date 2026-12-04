@@ -68,7 +68,7 @@ jobs:
           const emptyMetrics = sandbox.metrics(emptyState);
           const completeMetrics = sandbox.metrics(completeState);
           if (!(completeMetrics.score > emptyMetrics.score)) throw new Error('A populated record must outrank an empty starter record.');
-          if (completeMetrics.lectures !== 2 || completeMetrics.filledValues !== 5) throw new Error('Saved record metrics are not counted correctly.');
+          if (completeMetrics.lectures !== 2 || completeMetrics.filledValues !== 6) throw new Error('Saved record metrics are not counted correctly.');
           if (sandbox.backupScore({data: JSON.stringify(completeState)}) !== completeMetrics.score) throw new Error('Legacy local backup score fallback failed.');
           console.log('Data-preservation comparison checks passed.');
           console.log('Privacy and PWA structure checks passed.');
