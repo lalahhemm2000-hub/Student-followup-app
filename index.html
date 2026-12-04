@@ -99,17 +99,73 @@ function sfOpenLocalDb(){
  sfLocalDbPromise=sfLocalDbPromise.catch(e=>{sfLocalDbPromise=null;throw e});
  return sfLocalDbPromise;
 }
+function sfStateMetrics(state){
+ const sheets=Array.isArray(state&&state.sh)?state.sh:[];
+ const payloadKeys=["v","att","nt","ai","miss","comp","taken","plan","exn","snotes","entryDone","entryNotes","dailyEval","scores","evaluations"];
+ function countValues(value){
+  if(value===null||value===undefined||value==="")return 0;
+  if(Array.isArray(value))return value.reduce((n,item)=>n+countValues(item),0);
+  if(typeof value==="object")return Object.entries(value).reduce((n,[key,item])=>n+countValues(item),0);
+  if(typeof value==="number")return Number.isFinite(value)?1:0;
+  if(typeof value==="string")return value.trim()?1:0;
+  return value===true?1:0;
+ }
+ let filledValues=0,recordedSheets=0,lectures=0;
+ sheets.forEach(sheet=>{
+  if(!sheet)return;
+  if(sheet.kind==="daily")lectures++;
+  let sheetValues=0;
+  payloadKeys.forEach(key=>{if(sheet[key]!==undefined)sheetValues+=countValues(sheet[key])});
+  filledValues+=sheetValues;
+  if(sheetValues>0)recordedSheets++;
+ });
+ const secs=state&&state.gradeBook&&Array.isArray(state.gradeBook.secs)?state.gradeBook.secs:[];
+ secs.forEach(sec=>(sec&&Array.isArray(sec.stu)?sec.stu:[]).forEach(student=>{
+  filledValues+=countValues(student&&student.v);
+ }));
+ const score=filledValues*100+lectures*20+recordedSheets*10;
+ return {filledValues,recordedSheets,lectures,score};
+}
+function sfStoredBackupScore(entry){
+ if(!entry)return -1;
+ if(Number.isFinite(Number(entry.score)))return Number(entry.score);
+ try{return sfStateMetrics(JSON.parse(entry.data||"{}")).score}catch(e){return -1}
+}
 function sfWriteLocalBackup(raw){
  return sfOpenLocalDb().then(db=>{
   if(!db)return false;
-  let stamp=0;try{const o=JSON.parse(raw);stamp=Math.max(Number(o.savedAt)||0,Number(o.gradeBook&&o.gradeBook.savedAt)||0)}catch(e){}
+  let state,stamp;
+  try{state=JSON.parse(raw);stamp=Math.max(Number(state.savedAt)||0,Number(state.gradeBook&&state.gradeBook.savedAt)||0)}catch(e){return false}
+  if(!stamp)stamp=Date.now();
+  const metrics=sfStateMetrics(state);
+  const record={savedAt:stamp,score:metrics.score,metrics,data:raw};
   return new Promise((resolve,reject)=>{
    const tx=db.transaction("records","readwrite"),store=tx.objectStore("records");
-   let wrote=false;const get=store.get("latest");
-   get.onsuccess=()=>{
-    const old=get.result;
-    if(!old||(Number(old.savedAt)||0)<=stamp){store.put({id:"latest",savedAt:stamp,data:raw});wrote=true}
-   };
+   const latestReq=store.get("latest"),bestReq=store.get("best");
+   let oldLatest=null,oldBest=null,reads=0,wrote=false;
+   function afterRead(){
+    reads++;
+    if(reads!==2)return;
+    const previousBest=oldBest||oldLatest;
+    if(!oldLatest||stamp>=(Number(oldLatest.savedAt)||0)){
+     store.put(Object.assign({id:"latest"},record));wrote=true;
+    }
+    if(!previousBest||metrics.score>sfStoredBackupScore(previousBest)||
+       (metrics.score===sfStoredBackupScore(previousBest)&&stamp>=(Number(previousBest.savedAt)||0))){
+     store.put(Object.assign({id:"best"},record));wrote=true;
+    }else if(!oldBest&&oldLatest){
+     store.put(Object.assign({},oldLatest,{id:"best"}));wrote=true;
+    }
+    store.put(Object.assign({id:"history:"+stamp+":"+Math.random().toString(36).slice(2,8)},record));wrote=true;
+    const allReq=store.getAll();
+    allReq.onsuccess=()=>{
+     const history=allReq.result.filter(item=>String(item.id||"").startsWith("history:"))
+       .sort((a,b)=>(Number(b.savedAt)||0)-(Number(a.savedAt)||0));
+     history.slice(12).forEach(item=>store.delete(item.id));
+    };
+   }
+   latestReq.onsuccess=()=>{oldLatest=latestReq.result||null;afterRead()};
+   bestReq.onsuccess=()=>{oldBest=bestReq.result||null;afterRead()};
    tx.oncomplete=()=>resolve(wrote);
    tx.onerror=()=>reject(tx.error||new Error("تعذر حفظ نسخة الاسترداد"));
    tx.onabort=()=>reject(tx.error||new Error("أُلغي حفظ نسخة الاسترداد"));
@@ -123,16 +179,20 @@ function sfQueueLocalBackup(raw){
 function storeMainState(state){
  const raw=JSON.stringify(state);
  localStorage.setItem("mdt2",raw);
- sfQueueLocalBackup(raw).catch(()=>{});
+ sfQueueLocalBackup(raw).catch(()=>{if(typeof setSv==="function")setSv("local")});
  return raw;
 }
 function sfReadLocalBackup(){
  return sfOpenLocalDb().then(db=>{
   if(!db)return null;
   return new Promise((resolve,reject)=>{
-   const tx=db.transaction("records","readonly"),req=tx.objectStore("records").get("latest");
-   req.onsuccess=()=>resolve(req.result||null);
-   req.onerror=()=>reject(req.error||new Error("تعذر قراءة نسخة الاسترداد"));
+   const tx=db.transaction("records","readonly"),store=tx.objectStore("records");
+   const latestReq=store.get("latest"),bestReq=store.get("best");
+   let latest=null,best=null,reads=0;
+   function finish(){reads++;if(reads===2)resolve({latest,best:best||latest})}
+   latestReq.onsuccess=()=>{latest=latestReq.result||null;finish()};
+   bestReq.onsuccess=()=>{best=bestReq.result||null;finish()};
+   tx.onerror=()=>reject(tx.error||new Error("تعذر قراءة نسخة الاسترداد"));
   });
  });
 }
@@ -144,22 +204,36 @@ async function recoverLocalState(){
   raw=localStorage.getItem("mdt2");
   if(raw){const current=JSON.parse(raw);valid=!!(current&&Array.isArray(current.st)&&Array.isArray(current.sh))}
  }catch(e){}
- if(valid){sfQueueLocalBackup(raw).catch(()=>{});return}
  try{
-  const backup=await sfReadLocalBackup();
-  if(!backup||!backup.data)return;
-  if(S!==bootState||(Number(S.savedAt)||0)!==bootSavedAt)return;
-  const latest=localStorage.getItem("mdt2");
-  if(latest){try{const now=JSON.parse(latest);if(now&&Array.isArray(now.st)&&Array.isArray(now.sh))return}catch(e){}}
-  const recovered=JSON.parse(backup.data);
-  if(!recovered||!Array.isArray(recovered.st)||!Array.isArray(recovered.sh))return;
-  S=mig(recovered);
-  const restored=JSON.stringify(S);
-  localStorage.setItem("mdt2",restored);
-  await sfQueueLocalBackup(restored);
-  render();setSv("ok");
-  toast("تم استرداد البيانات من النسخة المحلية الاحتياطية ✓");
- }catch(e){setSv("err");toast("تعذر استرداد النسخة المحلية تلقائياً؛ لا تمسحي بيانات التطبيق")}
+  const backups=await sfReadLocalBackup();
+  if(!backups)return;
+  if(S!==bootState||(Number(S.savedAt)||0)!==bootSavedAt||localStorage.getItem("mdt2")!==raw)return;
+  const candidate=backups.best||backups.latest;
+  if(!candidate||!candidate.data)return;
+  const backupState=JSON.parse(candidate.data);
+  if(!backupState||!Array.isArray(backupState.st)||!Array.isArray(backupState.sh))return;
+  const currentMetrics=sfStateMetrics(S),backupMetrics=sfStateMetrics(backupState);
+  const currentTime=Number(S.savedAt)||0,backupTime=Number(candidate.savedAt)||Number(backupState.savedAt)||0;
+  const emptyCurrent=currentMetrics.score===0;
+  const richerBackup=backupMetrics.score>currentMetrics.score;
+  const newerEquivalent=backupMetrics.score===currentMetrics.score&&backupTime>currentTime&&
+    JSON.stringify(backupState)!==JSON.stringify(S);
+  const shouldRestore=(!valid&&backupMetrics.score>=0)||(emptyCurrent&&backupMetrics.score>0)||
+    (richerBackup&&confirm("وجدت نسخة استرداد محلية تحتوي بيانات أكثر من السجل المفتوح. هل تريدين استعادتها؟ سيُحتفظ بالسجل الحالي ضمن سجل الاسترداد."));
+  const restoreEquivalent=!shouldRestore&&newerEquivalent&&confirm("وجدت نسخة استرداد أحدث بمستوى بيانات مماثل. هل تريدين استعادتها؟ سيُحتفظ بالسجل الحالي أولاً.");
+  if(shouldRestore||restoreEquivalent){
+   if(valid)await sfQueueLocalBackup(raw);
+   S=mig(backupState);
+   S.savedAt=Math.max(Date.now(),Number(S.savedAt)||0);
+   const restored=JSON.stringify(S);
+   localStorage.setItem("mdt2",restored);
+   await sfQueueLocalBackup(restored);
+   render();setSv("ok");
+   toast("تم استرداد البيانات من النسخة المحلية المحمية ✓");
+   return;
+  }
+  if(valid)await sfQueueLocalBackup(raw);
+ }catch(e){setSv("err");toast("تعذر فحص نسخة الاسترداد؛ بيانات الجهاز لم تُحذف")}
 }
 
 function load(){try{const raw=localStorage.getItem("mdt2"),o=JSON.parse(raw);if(o&&o.sh){if(!(o.ver>=10)){try{localStorage.setItem("mdt2_pre10",raw)}catch(e){}}return mig(o)}}catch(e){}let st=NAMES;try{const o=JSON.parse(localStorage.getItem("mdt1"));if(o&&o.st)st=o.st}catch(e){}
@@ -693,7 +767,7 @@ function stPage(){const sn=snaps().reverse();return `<h2>الطالبات وال
 <details><summary>النسخ الاحتياطية (${sn.length})</summary><div style="padding:0 12px 10px"><div class="add"><button onclick="backup()">تنزيل نسخة استرجاع كاملة (JSON)</button><button class="btn2" onclick="downloadCurrentExcel()">تنزيل Excel للبيانات الحالية</button><label class="btn btn2">استيراد / تحويل ملف درجات<input type="file" accept=".json,application/json" hidden onchange="restore(this.files[0]);this.value=''"></label><button class="btn2" onclick="snap('يدوية');go('st');toast('تم حفظ نسخة على الجهاز')">حفظ نسخة داخلية</button></div>${sn.map(a=>`<div class="lec" style="display:flex;flex-direction:column;gap:8px"><b>${new Date(a.at).toLocaleString("ar-IQ")} · ${esc(a.label)}</b><small class="sub">${snapInfo(a)}</small><div class="add"><button class="btn2" onclick="downloadSnapExcel(${a.at})">تنزيل Excel</button><button class="btn2" onclick="useSnap(${a.at})">استرجاع</button><button class="btn3" onclick="delSnap(${a.at})">حذف</button></div></div>`).join("")}</div></details>
 <details><summary>المحذوفات (${S.trash.length})</summary><div style="padding:0 12px 10px">${S.trash.map(t=>`<div class="lec" style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span>${esc(t.type=="sh"?title(t.obj):t.type=="st"?"👤 "+t.obj.name:(t.obj.nm||"سجل"))} <small class="sub">${new Date(t.at).toLocaleDateString("ar-IQ")}</small></span><span><button class="btn2" onclick="untrash('${t.id}')">استرجاع</button> <button class="btn3" onclick="purge('${t.id}')">حذف نهائي</button></span></div>`).join("")||'<p class="sub">فاضي.</p>'}${S.trash.length?'<button class="btn3" onclick="purgeAll()">إفراغ المحذوفات نهائياً</button>':""}</div></details>`}
 let ts,PD=[];
-function setSv(x){const e=$("#sv");if(e)e.textContent={ok:"✓ محفوظ على هذا الجهاز",sync:"جارٍ الحفظ…",local:"الحفظ محلي على هذا الجهاز",err:"تعذر الحفظ؛ نزّلي نسخة احتياطية"}[x]||""}
+function setSv(x){const e=$("#sv");if(e)e.textContent={ok:"✓ محفوظ على الجهاز مع نسخة استرداد",sync:"جارٍ الحفظ…",local:"حُفظ السجل الأساسي؛ تعذرت نسخة الاسترداد",err:"تعذر الحفظ؛ لا تغلقي التطبيق قبل معالجة المشكلة"}[x]||""}
 
 const SF_SYNC_OWNER="lalahhemm2000-hub",SF_SYNC_REPO="student-followup-vault",SF_SYNC_PATH="student-data/records.enc.json";
 let sfSyncBusy=false;
@@ -841,7 +915,23 @@ async function syncNow(){
   }
   const remotePayload=JSON.parse(new TextDecoder().decode(sfFromB64(remoteFile.j.content)));
   const remoteBundle=await sfDecryptBundle(remotePayload,password);
+  if(!remoteBundle||!remoteBundle.state||!Array.isArray(remoteBundle.state.st)||!Array.isArray(remoteBundle.state.sh))
+   throw new Error("النسخة على GitHub لا تحتوي سجلاً صالحاً؛ لم يتم استبدال أي بيانات.");
   const remoteTime=Number(remoteBundle.state.savedAt)||Number(remotePayload.updatedAt)||0;
+  const localMetrics=sfStateMetrics(localBundle.state),remoteMetrics=sfStateMetrics(remoteBundle.state);
+  if(remoteMetrics.score>localMetrics.score){
+   if(confirm("النسخة الموجودة على GitHub تحتوي بيانات أكثر من هذا الجهاز ("+remoteMetrics.filledValues+" قيمة محفوظة و"+remoteMetrics.lectures+" محاضرة، مقابل "+localMetrics.filledValues+" قيمة و"+localMetrics.lectures+" محاضرة محلياً). هل تريدين استعادتها؟ لن أرفع النسخة الأقل بيانات فوقها.")){
+    sfApplyBundle(remoteBundle);
+    sfSyncStatus("✓ استُعيدت النسخة التي تحتوي بيانات أكثر من GitHub.");
+    toast("تمت استعادة النسخة الأكثر اكتمالاً ✓");
+   }else sfSyncStatus("لم يتم أي استبدال. النسخة الأكثر اكتمالاً ما زالت محفوظة على GitHub.");
+   return;
+  }
+  if(localMetrics.score>remoteMetrics.score&&remoteTime>=localTime){
+   sfSyncStatus("أوقفت المزامنة: النسخة المحلية تحتوي بيانات أكثر رغم أن النسخة على GitHub أحدث زمنياً. لم أكتب فوق أي نسخة.");
+   toast("حماية البيانات أوقفت الاستبدال التلقائي");
+   return;
+  }
   if(remoteTime>localTime){
    if(confirm("توجد نسخة أحدث على GitHub. هل تريدين استعادتها على هذا الجهاز؟ سيتم حفظ نسخة محلية قبل الاستبدال.")){
     sfApplyBundle(remoteBundle);
@@ -933,7 +1023,7 @@ function ceFinal(){const C=S.sh.filter(s=>s.kind=="ce").sort((a,b)=>(a.date||"")
 let h=`<h3 style="margin:16px 0 4px">النتيجة النهائية لالامتحانات الشهرية</h3><p class="sub">مجموع كل الامتحانات الشهرية. الغائبة بدون درجة تنحسب صفر لين تعيد.</p>${exBtns("#cef")}<div class="wrap" id="cef"><table><tr><th>ت</th><th>الطالبة</th>${C.map(c=>`<th style="cursor:pointer;color:var(--pr)" onclick="go('ce','${c.id}')">${esc(c.title)}<br>(${maxOf(c)})</th>`).join("")}<th>المجموع (${mx})</th><th>النسبة</th><th>النتيجة</th></tr>`;
 S.st.forEach((n,i)=>{const v=C.map(c=>tot(c,i)),any=v.some(x=>x!=null),full=v.every(x=>x!=null),sm=r1(v.reduce((a,x)=>a+(x||0),0)),p=any?r1(sm/mx*100):null;
 h+=`<tr><td>${i+1}</td><td class="nm">${esc(n)}</td>${C.map((c,j)=>`<td>${v[j]??((c.miss||{})[i]&&!c.miss[i].done?'<span class="no">إعادة</span>':"")}</td>`).join("")}<td class="tot">${any?sm:""}</td><td>${p==null?"":p+"%"}</td><td>${p==null?"":!full?'<span class="mu">غير مكتمل</span>':p>=pass("fin")*100?'<span class="ok">ناجح</span>':'<span class="no">راسب</span>'}</td></tr>`});return h+"</table></div>"}
-async function saveNow(){if(RO)return toast("أنتِ بوضع القراءة (أرشيف)");S.savedAt=Date.now();try{storeMainState(S);await sfLocalBackupQueue.catch(()=>false);clearTimeout(tm);setSv("ok");const t=new Date().toLocaleTimeString("ar-IQ",{hour:"2-digit",minute:"2-digit"});toast("تم الحفظ على هذا الجهاز ✓ "+t)}catch(e){setSv("err");toast("تعذر الحفظ على الجهاز، نزّلي نسخة احتياطية")}}
+async function saveNow(){if(RO)return toast("أنتِ بوضع القراءة (أرشيف)");S.savedAt=Date.now();try{clearTimeout(tm);storeMainState(S);const backed=await sfLocalBackupQueue.catch(()=>false);setSv(backed?"ok":"local");const t=new Date().toLocaleTimeString("ar-IQ",{hour:"2-digit",minute:"2-digit"});toast(backed?"تم حفظ السجل ونسخة الاسترداد على هذا الجهاز ✓ "+t:"حُفظ السجل الأساسي، لكن تعذرت نسخة الاسترداد الإضافية")}catch(e){setSv("err");toast("تعذر الحفظ على الجهاز، لا تغلقي التطبيق حتى تُحل المشكلة")}}
 function complete(sh,i){const r=sh.v[i];if(!r)return false;return sh.cols.every((c,j)=>r[j]!==""&&r[j]!=null)}
 function exGrade(d,i){const j=d.cols.findIndex(c=>c[0]=="امتحان يومي"),x=j<0?null:(d.v[i]||[])[j];return x===""||x==null?null:+x}
 function chAvg(i){const a=S.sh.filter(s=>s.kind=="mex"&&s.t!="d").map(c=>{const t=tot(c,i);return t==null?null:t/maxOf(c)}).filter(x=>x!=null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null}
@@ -1004,7 +1094,7 @@ S=mig(n);save();go("home");toast("تمت أرشفة السنة السابقة و
 async function viewArchive(id){const js=await getArchive(id);if(!js)return toast("تعذر فتح الأرشيف (غير موجود على هذا الجهاز)");try{const o=mig(JSON.parse(js));LIVE=S;RO=true;S=o;go("home")}catch(e){toast("ملف الأرشيف تالف")}}
 function exitArchive(){if(!RO)return;S=LIVE;LIVE=null;RO=false;go("yr")}
 async function dlArchive(id){const js=await getArchive(id);if(!js)return toast("تعذر قراءة الأرشيف");const a=S.archives.find(x=>x.id==id);if(!downloadBlob("أرشيف-"+((a&&a.name)||id).replace(/[\\/:*?"<>|]/g,"")+".json",new Blob([js],{type:"application/json;charset=utf-8"})))toast("تعذر التنزيل")}
-function syncBox(){return `<div class="lec"><b>الحفظ والنسخ الاحتياطي</b><p class="sub" style="margin:2px 0 6px">الحفظ تلقائي داخل المتصفح على هذا الجهاز. لا توجد مزامنة سحابية؛ تبقى الدرجات داخل هذا المتصفح فقط. عند الانتقال إلى جهاز أو رابط GitHub جديد، نزّلي نسخة كاملة ثم استرجعيها هناك.</p><div class="add"><button class="btn2" onclick="backup()">⬇ تنزيل نسخة احتياطية كاملة</button><label class="btn btn2">استيراد نسخة / تحويل درجات قديمة<input type="file" accept=".json,application/json" hidden onchange="restore(this.files[0]);this.value=''"></label></div></div>`}
+function syncBox(){return `<div class="lec"><b>الحفظ والنسخ الاحتياطي</b><p class="sub" style="margin:2px 0 6px">يحفظ التطبيق السجل محلياً ويحتفظ بنسخ استرداد متتابعة على الجهاز. لن تُرفع البيانات إلى GitHub إلا من تبويب المزامنة المشفّرة بعد فحص اختلاف عدد السجلات والدرجات.</p><div class="add"><button class="btn2" onclick="backup()">⬇ تنزيل نسخة احتياطية كاملة</button><label class="btn btn2">استيراد نسخة / تحويل درجات قديمة<input type="file" accept=".json,application/json" hidden onchange="restore(this.files[0]);this.value=''"></label></div></div>`}
 function yrPage(){const nx=(S.info.year||"").replace(/\d{4}/g,m=>+m+1),ne=S.sh.filter(x=>x.kind=="ex").length,A=[...S.archives].reverse();
 return `<h2>السنة الدراسية والأرشيف</h2><p class="sub">السنة الحالية: <b>${esc(S.info.year)}</b> · ${esc(S.info.subject)} · ${esc(S.info.cls)} · ${S.st.length} طالبة.</p>${syncBox()}
 <details><summary>بدء سنة جديدة (تُؤرشف الحالية كاملة)</summary><div style="padding:0 12px 10px"><p class="sub">السنة الحالية تنحفظ كاملة بالأرشيف وتنفتح للقراءة بأي وقت، وتبدأ سنة جديدة فارغة بالطالبات والمادة والضوابط اللي تحددينها.</p>
