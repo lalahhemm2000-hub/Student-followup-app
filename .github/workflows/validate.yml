@@ -111,7 +111,7 @@ jobs:
             {type:'theory', examType:'w', section:buildSection('theory-sec','الامتحان النظري التحريري شهر أول نصف أول',40,theoryCols,{th:36}),expected:36,max:40}
           ];
           for (const sample of samples) {
-            if (syncSandbox.category(sample.section) !== (sample.examType==='daily'?'daily':sample.examType)) throw new Error('Wrong detailed section category for '+sample.type);
+            if (syncSandbox.category(sample.section) !== (sample.type==='daily'?'daily':sample.examType)) throw new Error('Wrong detailed section category for '+sample.type);
             const month = syncSandbox.monthCode({secs:[sample.section]},sample.section);
             if (month !== '2026-10') throw new Error('Wrong month inference for '+sample.type+': '+month);
             const A={secs:[sample.section]};
