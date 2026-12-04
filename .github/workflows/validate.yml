@@ -70,6 +70,9 @@ jobs:
           if (!(completeMetrics.score > emptyMetrics.score)) throw new Error('A populated record must outrank an empty starter record.');
           if (completeMetrics.lectures !== 2 || completeMetrics.filledValues !== 6) throw new Error('Saved record metrics are not counted correctly.');
           if (sandbox.backupScore({data: JSON.stringify(completeState)}) !== completeMetrics.score) throw new Error('Legacy local backup score fallback failed.');
+          if (!html.includes('if(syncDetailedExamSection(A,sc,code,"d"))changed=true;')) throw new Error('Detailed daily assessment is not linked to the monthly daily exam tab.');
+          if (!html.includes('syncDetailedExamSection(A,sc,code,category)')) throw new Error('Detailed oral/theory/exercise exam mapping is missing.');
+          console.log('Detailed assessment monthly exam links passed.');
           console.log('Data-preservation comparison checks passed.');
           console.log('Privacy and PWA structure checks passed.');
           NODE
