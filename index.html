@@ -1291,6 +1291,7 @@ function syncDetailedGradeBookToSheets(onlyCode){
   if(category==="daily"){
    if(syncAttendanceToGradeBook(A,sc,code))changed=true;
    if(syncDailySectionToMain(A,sc,code))changed=true;
+   if(syncDetailedExamSection(A,sc,code,"d"))changed=true;
   }else{
    if(category==="e"&&syncDetailedExerciseRecords(A,sc,code))changed=true;
    if(syncDetailedExamSection(A,sc,code,category))changed=true;
