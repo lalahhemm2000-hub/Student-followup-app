@@ -53,6 +53,24 @@ jobs:
           if (!html.includes('student-followup-local-backup-v1') || !html.includes('function recoverLocalState()') || !html.includes('storeMainState(S)')) throw new Error('Durable local recovery copy is missing from the main app.');
           if (!dailyHtml.includes('function queueEmbeddedBackup(raw)') || !dailyHtml.includes('student-followup-local-backup-v1')) throw new Error('Detailed gradebook local recovery copy is missing.');
           if (!fs.existsSync('icons/app-icon.svg') || !fs.existsSync('sw.js')) throw new Error('PWA support files missing.');
+          const vm = require('node:vm');
+          const metricStart = html.indexOf('function sfStateMetrics(state){');
+          const metricEnd = html.indexOf('function sfWriteLocalBackup(raw){', metricStart);
+          if (metricStart < 0 || metricEnd <= metricStart) throw new Error('Data-preservation comparison helpers missing.');
+          const sandbox = {};
+          vm.runInNewContext(html.slice(metricStart, metricEnd) + '\nthis.metrics = sfStateMetrics; this.backupScore = sfStoredBackupScore;', sandbox);
+          const emptyState = {st: expected, sh: [{id:'ex1', kind:'ex', v:{}}]};
+          const completeState = {st: expected, sh: [
+            {id:'daily1', kind:'daily', mode:'practical', title:'2026-10-01', v:{0:[10,9]}},
+            {id:'daily2', kind:'daily', mode:'theory', title:'2026-10-02', v:{0:[8]}},
+            {id:'ex1', kind:'ex', v:{0:[6,7,8]}}
+          ]};
+          const emptyMetrics = sandbox.metrics(emptyState);
+          const completeMetrics = sandbox.metrics(completeState);
+          if (!(completeMetrics.score > emptyMetrics.score)) throw new Error('A populated record must outrank an empty starter record.');
+          if (completeMetrics.lectures !== 2 || completeMetrics.filledValues !== 6) throw new Error('Saved record metrics are not counted correctly.');
+          if (sandbox.backupScore({data: JSON.stringify(completeState)}) !== completeMetrics.score) throw new Error('Legacy local backup score fallback failed.');
+          console.log('Data-preservation comparison checks passed.');
           console.log('Privacy and PWA structure checks passed.');
           NODE
       - name: Check main JavaScript syntax
