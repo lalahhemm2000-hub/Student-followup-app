@@ -73,6 +73,55 @@ jobs:
           if (!html.includes('if(syncDetailedExamSection(A,sc,code,"d"))changed=true;')) throw new Error('Detailed daily assessment is not linked to the monthly daily exam tab.');
           if (!html.includes('syncDetailedExamSection(A,sc,code,category)')) throw new Error('Detailed oral/theory/exercise exam mapping is missing.');
           console.log('Detailed assessment monthly exam links passed.');
+          const legacyStart = html.indexOf('function legacyHash(text)');
+          const legacyEnd = html.indexOf('function legacyMatchStudents(', legacyStart);
+          const detailStart = html.indexOf('function detailedMonthCode(A,sc){');
+          const detailEnd = html.indexOf('function syncAttendanceToGradeBook', detailStart);
+          const examStart = html.indexOf('function syncDetailedExamSection(A,sc,code,type){');
+          const examEnd = html.indexOf('function syncDetailedGradeBookToSheets(', examStart);
+          if ([legacyStart, legacyEnd, detailStart, detailEnd, examStart, examEnd].some(x => x < 0)) throw new Error('Could not isolate monthly grade mapping helpers.');
+          const syncSandbox = {
+            S: {st:['طالبة اختبار'], sh:[], cal:{m:['2026-10'],t:[],o:[]}},
+            r1: x => Math.round(x * 10) / 10
+          };
+          vm.runInNewContext(
+            html.slice(legacyStart, legacyEnd) +
+            html.slice(detailStart, detailEnd) +
+            html.slice(examStart, examEnd) +
+            '\nthis.category = detailedCategory; this.monthCode = detailedMonthCode; this.syncExam = syncDetailedExamSection; this.state = S;',
+            syncSandbox
+          );
+          const buildSection = (id, name, target, cols, values) => ({
+            id, name, target, cols, stu:[{n:'طالبة اختبار',x:false,v:values}]
+          });
+          const dailyCols = [
+            {id:'a',t:'الحضور',ty:'a',d:10,p:4},
+            {id:'b',t:'السلوك',ty:'f',d:10,p:4},
+            {id:'c',t:'جلب الكتاب',ty:'f',d:10,p:4},
+            {id:'p',t:'المشاركات الصفية',ty:'n',d:8,p:4},
+            {id:'e',t:'الامتحان اليومي',ty:'n',d:28,p:4}
+          ];
+          const oralCols = [['المناقشة',15],['خطوات العمل',15],['بدلة العمل',5],['الزمن المخصص',5]].map((x,i)=>({id:'o'+i,t:x[0],ty:'n',d:x[1],p:x[1]}));
+          const exerciseCols = Array.from({length:9},(_,i)=>({id:'ex'+i,t:'التمرين '+(i+1),ty:'n',d:40,p:40}));
+          const theoryCols = [{id:'th',t:'الامتحان النظري التحريري',ty:'n',d:40,p:40}];
+          const samples = [
+            {type:'daily', examType:'d', section:buildSection('daily-sec','اليومي — امتحان الشهر الأول',20,dailyCols,{a:0,p:8,e:28}),expected:4,max:4},
+            {type:'oral', examType:'o', section:buildSection('oral-sec','الشفوي الشهر الأول النصف الأول',20,oralCols,{o0:15,o1:15,o2:5,o3:5}),expected:40,max:40},
+            {type:'exercise', examType:'e', section:buildSection('exercise-sec','بطاقة العمل للتمارين لامتحان شهر الأول نصف الأول',20,exerciseCols,Object.fromEntries(exerciseCols.map(col=>[col.id,40]))),expected:40,max:40},
+            {type:'theory', examType:'w', section:buildSection('theory-sec','الامتحان النظري التحريري شهر أول نصف أول',40,theoryCols,{th:36}),expected:36,max:40}
+          ];
+          for (const sample of samples) {
+            if (syncSandbox.category(sample.section) !== (sample.type==='daily'?'daily':sample.examType)) throw new Error('Wrong detailed section category for '+sample.type);
+            const month = syncSandbox.monthCode({secs:[sample.section]},sample.section);
+            if (month !== '2026-10') throw new Error('Wrong month inference for '+sample.type+': '+month);
+            const A={secs:[sample.section]};
+            syncSandbox.syncExam(A,sample.section,month,sample.examType);
+            const dest=syncSandbox.state.sh.find(x=>x.kind==='mex'&&x.gradeBookSourceId===sample.section.id);
+            if(!dest) throw new Error('No monthly exam record created for '+sample.type);
+            if(Number(dest.cols[0][1])!==sample.max) throw new Error('Wrong monthly maximum for '+sample.type);
+            if(Number(dest.v[0][0])!==sample.expected) throw new Error('Wrong mapped grade for '+sample.type+': '+JSON.stringify(dest.v[0][0]));
+          }
+          console.log('Synthetic daily, oral, exercise and theory grade transfer tests passed.');
           console.log('Data-preservation comparison checks passed.');
           console.log('Privacy and PWA structure checks passed.');
           NODE
