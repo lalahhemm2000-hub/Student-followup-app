@@ -1363,12 +1363,21 @@ function syncDetailedGradeBookToSheets(onlyCode){
    if(syncDetailedExamSection(A,sc,code,category))changed=true;
   }
  });
- if(changed){
+ const monthSync=S.gradeBookMonthSync||(S.gradeBookMonthSync={});
+ const pendingMonths=[...codes].filter(code=>changed||!monthSync[code]);
+ let monthRebuilt=false;
+ pendingMonths.forEach(code=>{
+  const hasSource=S.sh.some(x=>x.kind==="mex"&&x.mo===code)||S.sh.some(x=>x.kind==="dm"&&x.mo===code);
+  if(!hasSource)return;
+  syncMonth(code);
+  monthSync[code]=true;
+  monthRebuilt=true;
+ });
+ if(changed||monthRebuilt){
   A.savedAt=Date.now();S.gradeBook=A;S.savedAt=Date.now();
-  codes.forEach(code=>syncMonth(code));
   try{storeMainState(S)}catch(e){}
  }
- return changed;
+ return changed||monthRebuilt;
 }
 
 function importLegacyGrades(A){
