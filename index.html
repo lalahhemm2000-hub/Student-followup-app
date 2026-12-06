@@ -989,16 +989,16 @@ async function deliverDownloadFile(filename,blob){
    const bytes=new Uint8Array(await blob.arrayBuffer()),parts=[];
    for(let i=0;i<bytes.length;i+=0x8000)parts.push(String.fromCharCode.apply(null,bytes.subarray(i,Math.min(i+0x8000,bytes.length))));
    const result=window.AndroidDownloads.saveFile(filename,blob.type||"application/octet-stream",btoa(parts.join("")));
-   if(typeof result==="string"&&result.indexOf("content://")===0){toast("تم حفظ الملف داخل مجلد التنزيلات ✓");return true}
-   toast("تعذر تأكيد حفظ الملف على أندرويد: "+String(result||"لم يُرجع النظام مسار الملف"));return false;
+   if(typeof result==="string"&&result.indexOf("content://")===0){toast("أكد أندرويد حفظ الملف داخل التنزيلات ✓");return true}
+   toast("لم يؤكد أندرويد حفظ الملف: "+String(result||"لا يوجد مسار حفظ"));return false;
   }
   const file=new File([blob],filename,{type:blob.type||"application/octet-stream"});
   if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
-   try{await navigator.share({title:filename,files:[file]});toast("اختاري حفظ الملف من قائمة المشاركة.");return true}
-   catch(e){if(e&&e.name==="AbortError"){toast("تم إلغاء مشاركة الملف.");return false}}
+   try{await navigator.share({title:filename,files:[file]});toast("اختاري «حفظ» أو «التنزيلات» من قائمة المشاركة لإكمال الحفظ.");return true}
+   catch(e){if(e&&e.name==="AbortError"){toast("أُلغيت عملية حفظ الملف.");return false}toast("تعذرت المشاركة: "+(e&&e.message?e.message:"خطأ غير معروف"));return false}
   }
-  if(!downloadBlob(filename,blob)){toast("تعذر بدء تنزيل الملف على هذا الجهاز.");return false}
-  toast("أُرسل طلب التنزيل. تحققي من مجلد التنزيلات.");return true;
+  toast("هذا المتصفح لا يتيح حفظ الملف مباشرة أو مشاركته. افتحي التطبيق من Chrome وجربي مرة أخرى.");
+  return false;
  }catch(e){toast("تعذر تجهيز الملف: "+(e&&e.message?e.message:"خطأ غير معروف"));return false}
 }
 function printDetailedGradeFrame(frame){
@@ -1028,14 +1028,22 @@ function printDetailedGradeFrame(frame){
   window.print();
  }catch(e){toast("تعذرت الطباعة: "+(e&&e.message?e.message:"خطأ غير معروف"))}
 }
-function exportCSV(sel){const el=$(sel);if(!el)return toast("ما اكو شي للتصدير");const tables=[...(el.matches&&el.matches("table")?[el]:[]),...el.querySelectorAll("table")];if(!tables.length)return toast("ماكو جدول للتصدير");const rows=[];tables.forEach((tb,ti)=>{if(ti)rows.push([]);tb.querySelectorAll("tr").forEach(tr=>{const cells=[...tr.querySelectorAll("th,td")].map(td=>{const input=td.querySelector("input,textarea,select");if(input)return input.value;return (td.innerText||td.textContent||"").replace(/\s+/g," ").trim()});if(cells.length)rows.push(cells)})});const csv="\uFEFF"+rows.map(r=>r.map(csvQuote).join(",")).join("\r\n");try{const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a"),heading=(($("main h2")||{}).textContent||"سجل الدرجات").trim();a.href=url;a.download=heading.replace(/[\\/:*?"<>|]/g,"")+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);toast("تم تجهيز ملف CSV لفتحه في Excel ✓")}catch(e){toast("تعذر التصدير على هذا الجهاز")}}
+async function exportCSV(sel){
+ const el=$(sel);if(!el)return toast("ما اكو شي للتصدير");
+ const tables=[...(el.matches&&el.matches("table")?[el]:[]),...el.querySelectorAll("table")];
+ if(!tables.length)return toast("ماكو جدول للتصدير");
+ const rows=[];tables.forEach((tb,ti)=>{if(ti)rows.push([]);tb.querySelectorAll("tr").forEach(tr=>{const cells=[...tr.querySelectorAll("th,td")].map(td=>{const input=td.querySelector("input,textarea,select");if(input)return input.value;return (td.innerText||td.textContent||"").replace(/\s+/g," ").trim()});if(cells.length)rows.push(cells)})});
+ const csv="\uFEFF"+rows.map(r=>r.map(csvQuote).join(",")).join("\r\n");
+ const heading=(($("main h2")||{}).textContent||"سجل الدرجات").trim();
+ return deliverDownloadFile(heading.replace(/[\\/:*?"<>|]/g,"")+".csv",new Blob([csv],{type:"text/csv;charset=utf-8;"}));
+}
 async function exportDoc(sel){const el=$(sel);if(!el)return toast("ما اكو شي للتصدير");const c=el.cloneNode(true);c.querySelectorAll(".nopr,datalist,select").forEach(x=>x.remove());c.querySelectorAll("input").forEach(x=>x.replaceWith(document.createTextNode(x.value)));c.querySelectorAll("button").forEach(x=>x.remove());c.querySelectorAll("[style]").forEach(x=>x.removeAttribute("style"));
 const h=($("main h2")||{}).textContent||"استمارة",I=S.info,html=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(h)}</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Tahoma,Arial,sans-serif;font-size:11px;color:#000}h1,h2,h3{text-align:center;margin:3px}table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid #444;padding:2px 4px;text-align:center}td.nm{text-align:right}.i{display:flex;justify-content:space-between;margin:6px 0;gap:8px}.authbox{max-width:620px;margin:8px auto;padding:10px 12px;border:1px solid var(--bd);border-radius:12px;background:var(--card);font-size:13px}.authbox .add{margin:6px 0}.authbox input{min-width:120px;flex:1}.authhint{color:var(--mu);font-size:12px}
 @media(max-width:600px){header{padding:14px 10px 6px}h1{font-size:19px}main{padding:9px 8px 78px}section{padding:10px;border-radius:12px}.nr.g a{padding:7px 11px;font-size:13px}.nr.s a{font-size:12px;padding:5px 10px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cd{padding:9px}.cd b{font-size:17px}.row{padding:9px}}
 #sv{display:inline-block;margin-top:5px;padding:3px 9px;border-radius:99px;background:var(--pr2);color:var(--pr);font-weight:700}
 .daily-entry{border:2px solid var(--pr);background:var(--card);padding:12px}.daily-entry h3{margin:0 0 4px;color:var(--pr)}.daily-entry select{width:100%;box-sizing:border-box}.daily-entry .grid{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
 </style></head><body><h1>${esc(I.school)}</h1><h2>${esc(h)}</h2><div class="i"><span>اسم المدرس: ${esc(I.teacher)}</span><span>المادة: ${esc(I.subject)}</span><span>الصف والشعبة: ${esc(I.cls)}</span><span>السنة الدراسية: ${esc(I.year)}</span></div>${c.outerHTML}</body></html>`;
-if(!downloadBlob(h.replace(/[\\/:*?"<>|]/g,"")+".html",new Blob([html],{type:"text/html;charset=utf-8"})))toast("تعذر التنزيل على هذا الجهاز")}
+await deliverDownloadFile(h.replace(/[\\/:*?"<>|]/g,"")+".html",new Blob([html],{type:"text/html;charset=utf-8"}))}
 function scanForm(id,f){toast("الإدخال اليدوي متاح في الجدول. قراءة الصور غير مفعّلة في نسخة GitHub المحلية.")}
 function alerts(){const R=[];S.st.forEach((n,i)=>{const why=[],lk=[],E=S.sh.filter(s=>s.kind=="ex").map(s=>({s,t:tot(s,i)})).filter(x=>x.t!=null&&complete(x.s,i)),low=E.filter(x=>x.t<maxOf(x.s)*pass("ex"));if(low.length>=2){why.push(`راسبة بـ${low.length} تمارين (${low.map(x=>x.s.num).join("، ")})`);low.forEach(x=>lk.push(["تمرين "+x.s.num,x.s.id]))}
 const ab=S.sh.filter(d=>d.kind=="daily"&&(d.att||{})[i]=="a").length;if(ab>=3){why.push(`غياب ${ab} حصص`);S.sh.filter(d=>d.kind=="daily"&&(d.att||{})[i]=="a").forEach(d=>lk.push([d.title,d.id]))}const lb=S.lab.filter(l=>l.nm==n).length;if(lb>=2)why.push(`بدون لاب كوت ${lb} مرات`);
