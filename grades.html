@@ -43,8 +43,10 @@ input.bad{border-color:var(--bad);background:var(--badbg)}
 .secbar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .chip{padding:7px 12px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:20px;font:inherit;font-size:14px}
 .chip.on{background:var(--pr);color:var(--prt);border-color:var(--pr)}
-.nmrow{display:flex;gap:8px;margin-bottom:10px}
-.nmrow input{font-weight:700}
+.nmrow{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center}
+.nmrow>input[type=text]{font-weight:700;flex:1;min-width:145px}
+.nmrow label{display:flex;gap:5px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--mu)}
+.nmrow label input,.nmrow label select{max-width:160px;min-width:118px;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:6px}
 select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:6px}
 .ce{display:grid;grid-template-columns:1fr auto;gap:6px;padding:8px 0;border-bottom:1px solid var(--bd)}
 .ce .ln{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -91,7 +93,22 @@ h1{display:none}
 <h1>درجات التقييم</h1><p class="mu"><a href="./index.html#dm">العودة إلى التطبيق الرئيسي</a></p>
 <div class="card noprint" id="wn" hidden style="margin-bottom:8px;border-color:var(--bad)">تُحفظ هذه الأقسام داخل بيانات التطبيق، وتدخل ضمن النسخة الاحتياطية والمزامنة المشفّرة.</div>
 <div class="secbar" id="sb"></div>
-<div class="nmrow"><input type="text" id="sn" placeholder="اسم القسم"><button class="btn" id="ds" title="حذف القسم">حذف القسم</button></div>
+<div class="nmrow">
+<input type="text" id="sn" placeholder="اسم القسم">
+<button class="btn" id="ds" title="حذف القسم">حذف القسم</button>
+<label>الشهر المرتبط <input type="month" id="sm" aria-label="الشهر المرتبط بهذا التقييم"></label>
+<label>يرتبط بتبويب
+<select id="sk" aria-label="نوع التقييم المرتبط">
+<option value="auto">تلقائي حسب الاسم</option>
+<option value="e">العملي / بطاقة العمل</option>
+<option value="o">الشفوي</option>
+<option value="w">النظري</option>
+<option value="daily">التقييم اليومي</option>
+<option value="none">قسم تجميعي — بلا ربط</option>
+</select>
+</label>
+</div>
+<p class="mu noprint">حددي الشهر هنا عندما يكون اسم القسم عاماً مثل «شفوي» أو «نظري» أو «يومي». واختاري التبويب يدوياً عندما لا يكفي اسم القسم لتحديد نوع الدرجة. لا تتغير الدرجات المدخلة عند تغيير هذه الخيارات.</p>
 <div class="tabs"><button data-t="e" class="on">الإدخال</button><button data-t="r">الدرجات</button><button data-t="s">الأعمدة</button><button data-t="l">السجلات المرتبطة</button></div>
 <div id="pt"></div>
 
@@ -140,6 +157,19 @@ function migrate(o){
 var A=readEmbeddedState(),store=null,timer=null,tab="e",showHint=false,linkedMode="practical",linkedLectureId="",linkedOverrides={},linkedPendingRequests={},linkedRequest=0;
 var $=function(i){return document.getElementById(i)};
 function sec(){return A.secs[A.cur]}
+function inferredSectionMonth(sc){
+ const fields=[sc&&sc.mo,sc&&sc.month,sc&&sc.assessmentMonth,sc&&sc.date,sc&&sc.title,sc&&sc.name].filter(Boolean).join(" ");
+ const found=fields.match(/[0-9]{4}-(0[1-9]|1[0-2])/);if(found)return found[0];
+ const m=String(fields).match(/(?:الشهر|شهر) *(الاول|الأول|اول|الثاني|ثاني|الثالث|ثالث|الرابع|رابع|1|2|3|4)/);
+ if(m){const ord=/^(الاول|الأول|اول|1)$/.test(m[1])?0:/^(الثاني|ثاني|2)$/.test(m[1])?1:/^(الثالث|ثالث|3)$/.test(m[1])?2:3;const main=readMainState(),candidate=main&&main.cal&&main.cal.m&&main.cal.m[ord];if(/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(String(candidate||"")))return candidate}
+ const main=readMainState(),configured=main&&main.cal&&Array.isArray(main.cal.m)?main.cal.m.filter(v=>/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(String(v||""))):[];
+ return configured.length===1?configured[0]:"";
+}
+function updateSectionLinkControls(){
+ const sc=sec();if(!sc)return;
+ if($("sm"))$("sm").value=String(sc.mo||inferredSectionMonth(sc)||"");
+ if($("sk"))$("sk").value=String(sc.linkType||"auto");
+}
 function num(v){return v===""||v===null||v===undefined||isNaN(+v)?null:+v}
 function f2(x){return String(Math.round(x))}
 function fg(x){return String(Math.round(x*100)/100)}
@@ -306,6 +336,7 @@ function buildBar(){
     if(k==="new")newSec();else if(k==="ex")once("بطاقة العمل",newEx);else if(k==="oral")once("الشفوي",newOral);else if(k==="combo")once("درجة العملي",newCombo);else if(k==="theory")once("النظري",newTheory);else if(k==="final")once("النتيجة النهائية",newFinal)};
   sb.style.flexWrap="nowrap";sb.appendChild(sl);sb.appendChild(up);sb.appendChild(dn);sb.appendChild(tp);
   $("sn").value=sec().name;
+  updateSectionLinkControls();
 }
 function moveSec(d){var j=A.cur+d;if(j<0||j>=A.secs.length)return;var t=A.secs[A.cur];A.secs[A.cur]=A.secs[j];A.secs[j]=t;A.cur=j;save();all()}
 function once(key,fn){var e=A.secs.filter(function(q){return q.name.indexOf(key)>=0})[0];if(e){A.cur=A.secs.indexOf(e);save();all();status("القسم موجود، فتحته بدل ما أكرره");return}fn()}
@@ -429,10 +460,15 @@ function tsv(sep){
   var sc=sec(),rows=[["ت","الاسم"].concat(sc.cols.map(function(c){return c.t}),["المجموع من "+sc.target].concat(sc.alt?["النهائية من "+sc.alt]:[]))];
   sc.stu.forEach(function(s,i){var r=calc(sc,s);
     rows.push([i+1,s.n].concat(sc.cols.map(function(c,j){return r&&r.g[j]!==null&&r.g[j]!==undefined?fg(r.g[j]):""}),[r?f2(r.tot):(s.x?"انتساب":"")].concat(sc.alt?[!r?"":f2(r.tot/sc.target*sc.alt)]:[])))});
-  return rows.map(function(r){return r.join(sep)}).join("\n");
+  return rows.map(function(r){return r.map(function(v){var x=String(v??"");if(sep===",")return /[",\r\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x;return x.replace(/[\t\r\n]/g," ")}).join(sep)}).join("\r\n");
 }
 function doPrint(){
   $("pt").textContent=sec().name+" — "+new Date().toLocaleDateString("ar-IQ");
+  if(window.parent!==window){
+    try{window.parent.postMessage({type:"student-followup:gradebook-print"},location.origin);status("تم إرسال طلب الطباعة إلى التطبيق الرئيسي")}
+    catch(e){status("تعذّر إرسال طلب الطباعة")}
+    return;
+  }
   try{window.print()}catch(e){$("cm").textContent="الطباعة غير متاحة هنا"}
 }
 function show(t){
@@ -443,6 +479,8 @@ function show(t){
 function all(){buildBar();show(tab)}
 document.querySelectorAll(".tabs button").forEach(function(b){b.onclick=function(){show(b.dataset.t)}});
 $("sn").oninput=function(){sec().name=$("sn").value;save();var ch=$("sb").children[A.cur];if(ch)ch.textContent=$("sn").value||"بدون اسم"};
+$("sm").onchange=function(){const value=$("sm").value;if(value)sec().mo=value;else delete sec().mo;save();};
+$("sk").onchange=function(){sec().linkType=$("sk").value||"auto";save();};
 $("ds").onclick=function(){
   if(A.secs.length<2){alert("لازم يبقى قسم واحد على الأقل");return}
   var used=A.secs.filter(function(q){return q.cols.some(function(k){return k.ty==="l"&&k.ref===sec().id})}).length;
@@ -522,7 +560,16 @@ function syncRoster(){
 }
 function init(){
   syncRoster();all();$("wn").hidden=true;writeEmbeddedState(A);status("مرتبط ببيانات التطبيق ✓");
-  $("dl").hidden=false;$("dl").onclick=function(){var blob=new Blob(["\\ufeff"+tsv(",")],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="درجات-التقييم.csv";a.click();setTimeout(function(){URL.revokeObjectURL(url)},1000)};
+  $("dl").hidden=false;$("dl").onclick=function(){
+    const content=String.fromCharCode(0xFEFF)+tsv(",");
+    if(window.parent!==window){
+      window.parent.postMessage({type:"student-followup:gradebook-export",filename:"درجات-التقييم.csv",content:content},location.origin);
+      status("تم إرسال ملف الدرجات إلى التطبيق الرئيسي");
+      return;
+    }
+    const blob=new Blob([content],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download="درجات-التقييم.csv";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},1500);
+  };
 }
 init();
 </script>

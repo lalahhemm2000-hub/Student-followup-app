@@ -52,6 +52,9 @@ jobs:
           if (!html.includes('navigator.serviceWorker.register("./sw.js"')) throw new Error('Service worker registration missing.');
           if (!html.includes('student-followup-local-backup-v1') || !html.includes('function recoverLocalState()') || !html.includes('storeMainState(S)')) throw new Error('Durable local recovery copy is missing from the main app.');
           if (!dailyHtml.includes('function queueEmbeddedBackup(raw)') || !dailyHtml.includes('student-followup-local-backup-v1')) throw new Error('Detailed gradebook local recovery copy is missing.');
+          if (!dailyHtml.includes('id="sm"') || !dailyHtml.includes('id="sk"')) throw new Error('Detailed gradebook month/category mapping controls are missing.');
+          if (!dailyHtml.includes('student-followup:gradebook-export') || !dailyHtml.includes('student-followup:gradebook-print')) throw new Error('Detailed gradebook file/print bridge is missing.');
+          if (!html.includes('async function deliverDownloadFile') || !html.includes('student-followup:gradebook-export') || !html.includes('student-followup:gradebook-print')) throw new Error('Main app file/print bridge is missing.');
           if (!fs.existsSync('icons/app-icon.svg') || !fs.existsSync('sw.js')) throw new Error('PWA support files missing.');
           const vm = require('node:vm');
           const metricStart = html.indexOf('function sfStateMetrics(state){');
@@ -108,7 +111,8 @@ jobs:
             {type:'daily', examType:'d', section:buildSection('daily-sec','اليومي — امتحان الشهر الأول',20,dailyCols,{a:0,p:8,e:28}),expected:4,max:4},
             {type:'oral', examType:'o', section:buildSection('oral-sec','الشفوي الشهر الأول النصف الأول',20,oralCols,{o0:15,o1:15,o2:5,o3:5}),expected:40,max:40},
             {type:'exercise', examType:'e', section:buildSection('exercise-sec','بطاقة العمل للتمارين لامتحان شهر الأول نصف الأول',20,exerciseCols,Object.fromEntries(exerciseCols.map(col=>[col.id,40]))),expected:40,max:40},
-            {type:'theory', examType:'w', section:buildSection('theory-sec','الامتحان النظري التحريري شهر أول نصف أول',40,theoryCols,{th:36}),expected:36,max:40}
+            {type:'theory', examType:'w', section:buildSection('theory-sec','الامتحان النظري التحريري شهر أول نصف أول',40,theoryCols,{th:36}),expected:36,max:40},
+            {type:'practical', examType:'e', section:buildSection('practical-sec','التقييم العملي',40,exerciseCols,Object.fromEntries(exerciseCols.map(col=>[col.id,40]))),expected:40,max:40}
           ];
           for (const sample of samples) {
             if (syncSandbox.category(sample.section) !== (sample.type==='daily'?'daily':sample.examType)) throw new Error('Wrong detailed section category for '+sample.type);
@@ -121,7 +125,15 @@ jobs:
             if(Number(dest.cols[0][1])!==sample.max) throw new Error('Wrong monthly maximum for '+sample.type);
             if(Number(dest.v[0][0])!==sample.expected) throw new Error('Wrong mapped grade for '+sample.type+': '+JSON.stringify(dest.v[0][0]));
           }
-          console.log('Synthetic daily, oral, exercise and theory grade transfer tests passed.');
+          const plainOral=buildSection('plain-oral','شفوي',20,oralCols,{o0:15,o1:15,o2:5,o3:5});
+          plainOral.mo='2026-11';
+          if(syncSandbox.monthCode({secs:[plainOral]},plainOral)!=='2026-11') throw new Error('Explicit month selection was not honored for a generic section name.');
+          plainOral.linkType='w';
+          if(syncSandbox.category(plainOral)!=='w') throw new Error('Explicit category override was not honored.');
+          const combined=buildSection('combined','النتيجة النهائية العملي والنظري',100,oralCols,{o0:15,o1:15,o2:5,o3:5});
+          if(syncSandbox.category(combined)!=='') throw new Error('Combined/final grade sections must not auto-map to a single monthly category.');
+          console.log('Synthetic daily, oral, exercise, practical and theory grade transfer tests passed.');
+          console.log('Generic section month and category override tests passed.');
           console.log('Data-preservation comparison checks passed.');
           console.log('Privacy and PWA structure checks passed.');
           NODE
