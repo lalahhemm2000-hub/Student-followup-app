@@ -112,7 +112,7 @@ jobs:
             {type:'oral', examType:'o', section:buildSection('oral-sec','الشفوي الشهر الأول النصف الأول',20,oralCols,{o0:15,o1:15,o2:5,o3:5}),expected:40,max:40},
             {type:'exercise', examType:'e', section:buildSection('exercise-sec','بطاقة العمل للتمارين لامتحان شهر الأول نصف الأول',20,exerciseCols,Object.fromEntries(exerciseCols.map(col=>[col.id,40]))),expected:40,max:40},
             {type:'theory', examType:'w', section:buildSection('theory-sec','الامتحان النظري التحريري شهر أول نصف أول',40,theoryCols,{th:36}),expected:36,max:40},
-            {type:'practical', examType:'e', section:buildSection('practical-sec','التقييم العملي',40,exerciseCols,Object.fromEntries(exerciseCols.map(col=>[col.id,40]))),expected:40,max:40}
+            {type:'practical', examType:'o', section:buildSection('practical-sec','امتحان عملي',40,oralCols,{o0:15,o1:15,o2:5,o3:5}),expected:40,max:40}
           ];
           for (const sample of samples) {
             if (syncSandbox.category(sample.section) !== (sample.type==='daily'?'daily':sample.examType)) throw new Error('Wrong detailed section category for '+sample.type);
@@ -130,8 +130,12 @@ jobs:
           if(syncSandbox.monthCode({secs:[plainOral]},plainOral)!=='2026-11') throw new Error('Explicit month selection was not honored for a generic section name.');
           plainOral.linkType='w';
           if(syncSandbox.category(plainOral)!=='w') throw new Error('Explicit category override was not honored.');
-          const combined=buildSection('combined','النتيجة النهائية العملي والنظري',100,oralCols,{o0:15,o1:15,o2:5,o3:5});
-          if(syncSandbox.category(combined)!=='') throw new Error('Combined/final grade sections must not auto-map to a single monthly category.');
+          const practicalExam=buildSection('practical-exam','امتحان عملي',40,oralCols,{o0:15,o1:15,o2:5,o3:5});
+          if(syncSandbox.category(practicalExam)!=='o') throw new Error('A practical exam must map to the oral category.');
+          const exerciseCard=buildSection('exercise-card','بطاقة العمل للتمرين',40,exerciseCols,Object.fromEntries(exerciseCols.map(col=>[col.id,40])));
+          if(syncSandbox.category(exerciseCard)!=='e') throw new Error('Exercise work card must map to exercise category.');
+          const combined=buildSection('combined','الدرجة النهائية العملي',100,oralCols,{o0:15,o1:15,o2:5,o3:5});
+          if(syncSandbox.category(combined)!=='') throw new Error('Practical final grade must not auto-map as a separate monthly exam.');
           console.log('Synthetic daily, oral, exercise, practical and theory grade transfer tests passed.');
           console.log('Generic section month and category override tests passed.');
           console.log('Data-preservation comparison checks passed.');

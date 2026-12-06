@@ -1220,11 +1220,11 @@ function detailedCategory(sc){
  if(override==="none")return "";
  if(["e","o","w","daily"].includes(override))return override;
  const n=legacyNorm(sc&&sc.name||"");
- if(/النتيجهالنهائيه|نتيجهنهائيه|درجهالعملي/.test(n))return "";
+ if(/النتيجهالنهائيه|نتيجهنهائيه|درجهالعملي|المجموع/.test(n))return "";
  if(/اليومي/.test(n))return "daily";
- if(/الشفوي|شفهي/.test(n))return "o";
+ if(/الشفوي|شفهي|امتحانعملي/.test(n))return "o";
  if(/النظري|التحريري/.test(n))return "w";
- if(/بطاقهالعمل|التمارين|عملي/.test(n))return "e";
+ if(/بطاقهالعمل|التمارين/.test(n))return "e";
  return "";
 }
 function detailedSourceIndex(sc,si){
