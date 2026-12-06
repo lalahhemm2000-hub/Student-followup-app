@@ -1092,7 +1092,7 @@ function compNote(sh){const L=Object.entries(sh.comp||{}).filter(([,a])=>a.lengt
 function openSh(id){const s=sh_(id);if(s)go(s.kind==="daily"?dailyTab(s):s.kind,s.id)}
 function openMonth(kind,k){const mo=S.cal.m[k];if(!mo)return toast("حددي الشهر أولاً");let s=S.sh.find(x=>x.kind==kind&&x.mo==mo);if(!s){s=mk(kind,"شهر "+mo,0);s.mo=mo;S.sh.push(s);save()}go(kind,s.id)}
 function examMonthLabel(mo){const m=String(mo||"").match(/^(\d{4})-(\d{2})$/);if(!m)return "امتحان الشهر "+(mo||"");const y=+m[1],n=+m[2],ny=n===12?y+1:y,nm=n===12?1:n+1;return "امتحان الشهر "+nm+" ("+ny+")"}
-function mlink(k){const m=msh("month",k),mo=S.cal.m[k],lb=mo?examMonthLabel(mo):"امتحان الشهر "+(((10+k)%12)+1);return m?'<span class="lk" onclick="openSh(\\''+m.id+'\\')">'+lb+'</span>':lb}
+function mlink(k){const m=msh("month",k),mo=S.cal.m[k],lb=mo?examMonthLabel(mo):"امتحان الشهر "+(((10+k)%12)+1);return m?'<span class="lk" onclick="openSh(\''+m.id+'\')">'+lb+'</span>':lb}
 function monthDates(s){const q=S.cal.m.indexOf(s.mo);return q>=0&&(S.cal.t[q]||S.cal.o[q])?` · نظري ${S.cal.t[q]||"—"} · شفوي ${S.cal.o[q]||"—"}`:""}
 function calLinks(i){return S.cal.m[i]?`<div class="add"><button class="btn2" onclick="openMonth('month',${i})">فتح صفحة الشهري</button><button class="btn2" onclick="openMonth('dm',${i})">فتح التقييم اليومي</button></div>`:'<p class="sub">حددي الشهر لفتح صفحاته.</p>'}
 function fin(k,tt,note,f){const C=S.sh.filter(s=>s.kind==k&&(!f||f(s))).sort((a,b)=>(a.mo||"")>(b.mo||"")?1:-1);if(!C.length)return"";const mx=C.reduce((a,c)=>a+maxOf(c),0),id="fin"+k;
