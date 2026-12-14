@@ -1114,16 +1114,25 @@ const MX={w:["النظري",40],o:["الشفوي",40],e:["التمارين",40],
 const gx=(x,i)=>{const r=x.v[i],v=r&&r[0];return v===""||v==null?null:+v};
 function syncMonth(mo){
  if(!mo)return;
- const X=S.sh.filter(x=>x.kind==="mex"&&x.mo==mo),daily=S.sh.find(x=>x.kind==="dm"&&x.mo===mo);
- if(!X.length&&!daily)return;
- let m=S.sh.find(x=>x.kind==="month"&&x.mo==mo);if(!m){m=mk("month","شهر "+mo,0);m.mo=mo;S.sh.push(m)}
- const T=t=>X.filter(x=>x.t==t),put=(L,j,r,i)=>{if(!L.length)return;const a=L.map(x=>[gx(x,i),maxOf(x)]).filter(z=>z[0]!=null);r[j]=a.length?r1(a.reduce((s,b)=>s+b[0]/b[1],0)/a.length*m.cols[j][1]):""};
+ const X=S.sh.filter(x=>x.kind==="mex"&&x.mo===mo);
+ let daily=S.sh.find(x=>x.kind==="dm"&&x.mo===mo);
+ const lessons=S.sh.filter(x=>x.kind==="daily"&&String(x.title||"").slice(0,7)===mo);
+ const exercises=S.sh.filter(x=>x.kind==="ex"&&String(x.date||"").slice(0,7)===mo);
+ if(!X.length&&!daily&&!lessons.length&&!exercises.length)return;
+ let m=S.sh.find(x=>x.kind==="month"&&x.mo===mo);if(!m){m=mk("month","شهر "+mo,0);m.mo=mo;S.sh.push(m)}
+ const T=t=>X.filter(x=>x.t===t),put=(L,j,r,i)=>{if(!L.length)return;const a=L.map(x=>[gx(x,i),maxOf(x)]).filter(z=>z[0]!=null);r[j]=a.length?r1(a.reduce((s,b)=>s+b[0]/b[1],0)/a.length*m.cols[j][1]):""};
  S.st.forEach((_,i)=>{
   const r=m.v[i]=m.v[i]||m.cols.map(()=>"");
   put(T("w"),0,r,i);put(T("e"),2,r,i);put(T("o"),3,r,i);
+  if(!T("e").length&&exercises.length){
+   const vals=exercises.map(x=>tot(x,i)).filter(x=>x!=null);
+   if(vals.length)r[2]=Math.min(m.cols[2][1],r1(vals.reduce((a,b)=>a+b,0)/vals.length));
+  }
   if(daily&&!T("d").length){const value=tot(daily,i);if(value!==null)r[1]=Math.max(0,Math.min(m.cols[1][1],value))}
  });
- if(T("d").length){let d=daily;if(!d){d=mk("dm","شهر "+mo,0);d.mo=mo;S.sh.push(d)}pullDM(d.id,1)}
+ if(lessons.length&&!daily){daily=mk("dm","شهر "+mo,0);daily.mo=mo;S.sh.push(daily)}
+ if(daily&&!T("d").length)pullDM(daily.id,1);
+ if(T("d").length)pullDM(daily?daily.id:(()=>{const d=mk("dm","شهر "+mo,0);d.mo=mo;S.sh.push(d);return d.id})(),1);
  save();
 }
 function addMex(){const date=$("#d-mex").value,t=mexT,mx=+$("#m-mex").value||MX[t][1];if(!date)return toast("اختاري تاريخ الامتحان");const mo=date.slice(0,7),sh=mk("mex",MX[t][0]+" — شهر "+mo,0);sh.cols=[["الدرجة",mx]];sh.mo=mo;sh.t=t;sh.date=date;S.sh.push(sh);save();go("mex",sh.id);toast("تمت الإضافة والحفظ ✓ — الشهر يُحدد تلقائياً من التاريخ")}
