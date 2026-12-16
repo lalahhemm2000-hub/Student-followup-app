@@ -38,7 +38,7 @@ td.nm{text-align:right;white-space:nowrap}td input{width:54px;text-align:center;
 textarea{width:100%;min-height:70px;box-sizing:border-box}#names{min-height:200px}
 nav a{border:0;font-family:inherit;cursor:pointer}nav a.on{background:var(--pr);color:#fff}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.cd{background:var(--bg);color:var(--tx);border:1px solid var(--bd);text-align:right;display:flex;flex-direction:column;gap:2px;padding:10px}.cd b{color:var(--pr);font-size:18px}.cd span{font-size:13px;min-height:38px}.cd small{color:var(--mu)}
+.cd{background:var(--bg);color:var(--tx);border:1px solid var(--bd);text-align:right;display:flex;flex-direction:column;gap:2px;padding:10px}.cd b{color:var(--pr);font-size:18px}.cd span{font-size:13px;min-height:38px}.cd small{color:var(--mu)}.cd{min-width:0}.ex-pick{display:flex;align-items:center;gap:6px;color:var(--pr);font-size:12px;cursor:pointer}.ex-pick input{width:auto;margin:0}.cd-open{width:100%;padding:0;border:0;background:transparent;color:inherit;text-align:right;display:flex;flex-direction:column;align-items:flex-start;gap:2px}.cd.selected{border-color:var(--pr);background:var(--pr2)}
 .row{width:100%;display:flex;justify-content:space-between;gap:8px;background:var(--bg);color:var(--tx);border:1px solid var(--bd);margin:4px 0;padding:10px 12px;text-align:right}.row small{color:var(--mu)}
 .back{background:var(--pr2);color:var(--pr);margin-bottom:8px}.fld{display:block;margin:6px 0;font-size:13px;color:var(--mu)}.fld input{width:100%;box-sizing:border-box}
 .lec{border:1px solid var(--bd);border-radius:10px;padding:10px;margin:8px 0;background:var(--bg)}details{margin:8px 0}
@@ -239,6 +239,7 @@ async function recoverLocalState(){
 function load(){try{const raw=localStorage.getItem("mdt2"),o=JSON.parse(raw);if(o&&o.sh){if(!(o.ver>=10)){try{localStorage.setItem("mdt2_pre10",raw)}catch(e){}}return mig(o)}}catch(e){}let st=NAMES;try{const o=JSON.parse(localStorage.getItem("mdt1"));if(o&&o.st)st=o.st}catch(e){}
 const sh=[];for(let n=1;n<=29;n++)sh.push(mk("ex",EXN[n]||"",0,{num:n,id:"ex"+n}));return mig({st,lec:[],par:[],weak:[],ver:5,sh,legacyImports:[]})}
 let S=load(),V={tab:"home",id:null},tm,pd=null;
+const selectedExerciseIds=new Set();
 const dailyMode=s=>s.mode||"both";
 const dailyTab=s=>({practical:"dpr",theory:"dth",both:"dboth"}[dailyMode(s)]||"dboth");
 const h0=(location.hash||"").slice(1);if(S.sh.some(s=>s.id==h0)){const hs=S.sh.find(s=>s.id==h0);V={tab:hs.kind==="daily"?dailyTab(hs):hs.kind,id:h0}}else if(TABS.some(t=>t[0]==h0))V.tab=h0;
@@ -404,7 +405,7 @@ if(k==="dpr"||k==="dth"||k==="dboth"){
   out+=L.map(s=>{const v=Object.values(s.att||{});return "<button class=\"row\" onclick=\"go('"+k+"','"+s.id+"')\"><b>"+esc(s.title)+"</b><small>غياب "+v.filter(x=>x==="a").length+" · مجاز "+v.filter(x=>x==="e").length+" · "+String(s.taken||s.theoryTaken||"").slice(0,45)+"</small></button>"}).join("")||"<p class=\"sub\">ماكو محاضرات بهذا القسم بعد.</p>";
   return out;
  }
-if(k=="ex")return `<h2>استمارات التمارين</h2><p class="sub">كل التمارين المسجلة وبطاقات العمل ودرجات الطالبات. يمكنك تنزيلها كلها في ملف Excel واحد.</p><div class="add"><button class="btn2" onclick="downloadAllExercisesExcel()">📊 تنزيل كل التمارين Excel</button></div><div class="grid">${S.sh.filter(s=>s.kind=="ex").sort((a,b)=>a.num-b.num).map(s=>{const[a,n]=stat(s);return `<button class="cd" onclick="go('ex','${s.id}')"><b>${s.num}</b><span>${esc(s.title)||"(بدون اسم)"}</span><small>${n}/${S.st.length} طالبة · معدل ${a}</small></button>`}).join("")}</div>`;
+if(k=="ex"){const exercises=S.sh.filter(s=>s.kind==="ex").sort((a,b)=>(Number(a.num)||0)-(Number(b.num)||0));const count=selectedExerciseIds.size;return `<h2>استمارات التمارين</h2><p class="sub">حددي تمريناً واحداً أو أكثر من مربعات الاختيار، ثم نزّلي المحددات فقط في ملف Excel. تبقى الدرجات والسجلات الأصلية كما هي.</p><div class="add"><button class="btn2" onclick="downloadAllExercisesExcel()">📊 تنزيل كل التمارين Excel</button><button onclick="selectAllExercises()">تحديد الكل</button><button class="btn3" onclick="clearExerciseSelection()">إلغاء التحديد</button></div><div class="add"><b id="selected-exercise-count">${count} تمرين محدد</b><button id="selected-exercises-download" ${count?"":"disabled"} onclick="downloadSelectedExercisesExcel()">⬇️ تنزيل التمارين المحددة Excel</button></div><div class="grid">${exercises.map(s=>{const[a,n]=stat(s),id=String(s.id),checked=selectedExerciseIds.has(id);return `<div class="cd ${checked?"selected":""}"><label class="ex-pick"><input type="checkbox" ${checked?"checked":""} onchange="toggleExerciseSelection('${esc(id)}',this.checked)"> تحديد التمرين</label><button class="cd-open" onclick="go('ex','${esc(id)}')"><b>${s.num}</b><span>${esc(s.title)||"(بدون اسم)"}</span><small>${n}/${S.st.length} طالبة · معدل ${a}</small></button></div>`}).join("")||"<p class='sub'>ماكو تمارين مسجلة.</p>"}</div>`}
 const L=S.sh.filter(s=>s.kind==k).sort((a,b)=>k=="daily"?(b.title>a.title?1:-1):k=="ce"?((b.date||"")>(a.date||"")?1:-1):((b.mo||"")>(a.mo||"")?1:-1));
 const info={daily:"كل حصة: تاريخها وشنو أخذتي والخطة اليومية، مع استمارة التقييم اليومي. الكل حاضرات تلقائياً وتأشّرين الغائبة أو المجازة. وتدخلين السلوك والمشاركات والمستلزمات والواجب والامتحان اليومي بالاسم والدرجة.",ce:"امتحان نهاية الفصل: اسمه وتاريخه وبعدها تدخلين الطالبة والدرجة وتنزل تلقائياً. ينحسب ضمن الامتحانات اليومية بالتقييم الشهري حسب تاريخه.",dm:"استمارة المتابعة اليومية الشهرية من 20: حضور 4، سلوك 4، مشاركات 4، مستلزمات 4، امتحانات يومية وواجبات 4. كلها تنحسب من الحصص.",month:"سجل الدرجات الشهري: النظري من 40 + التقييم اليومي من 20 + معدل التمارين العملية والشفوي (كل منهما من 40) = 100."}[k];
 const form=k=="daily"?`<input id="t-daily" type="date">`:k=="ce"?`<input id="t-ce" value="امتحان الفصل ${L.length+1}" placeholder="اسم الفصل أو الامتحان"><input id="d-ce" type="date"><input id="m-ce" type="number" value="10" style="max-width:80px" title="الدرجة العظمى">`:`<input id="t-${k}" type="month">`;
@@ -778,6 +779,56 @@ async function downloadCurrentExcel(){
  mergeGradeBookFromStorage();
  await persistBeforeExport();
  return deliverStudentExcel("بيانات-الطالبات-"+new Date().toISOString().slice(0,10)+".xlsx",S,"كل بيانات التطبيق");
+}
+
+function toggleExerciseSelection(id,checked){
+ if(checked)selectedExerciseIds.add(String(id));else selectedExerciseIds.delete(String(id));
+ const count=selectedExerciseIds.size;
+ const label=document.getElementById("selected-exercise-count"),button=document.getElementById("selected-exercises-download");
+ if(label)label.textContent=count+" تمرين محدد";
+ if(button)button.disabled=count===0;
+}
+function selectAllExercises(){S.sh.filter(x=>x&&x.kind==="ex").forEach(x=>selectedExerciseIds.add(String(x.id)));render()}
+function clearExerciseSelection(){selectedExerciseIds.clear();render()}
+function selectedExerciseSections(sections,exercises){
+ const list=Array.isArray(sections)?sections:[];
+ return list.map(sec=>{
+  const name=String(sec&&sec.name||"");
+  const cols=Array.isArray(sec&&sec.cols)?sec.cols:[];
+  const isWholeSection=exercises.some(ex=>{
+   const num=String(ex&&ex.num||"").trim(),title=String(ex&&ex.title||"").trim();
+   return (num&&["تمرين "+num,"تمرين"+num,"التمرين "+num,"exercise "+num].some(t=>name.toLowerCase().includes(t.toLowerCase())))||(title&&name.includes(title));
+  });
+  if(isWholeSection)return sec;
+  const indices=cols.map((col,i)=>{
+   const label=String(col&&col.t||"");
+   const matched=exercises.some(ex=>{
+    const num=String(ex&&ex.num||"").trim(),title=String(ex&&ex.title||"").trim();
+    return (num&&["تمرين "+num,"تمرين"+num,"التمرين "+num,"exercise "+num].some(t=>label.toLowerCase().includes(t.toLowerCase())))||(title&&label.includes(title));
+   });
+   return matched?i:-1;
+  }).filter(i=>i>=0);
+  if(!indices.length)return null;
+  const keptCols=indices.map(i=>cols[i]);
+  const stu=(sec.stu||[]).map(student=>{
+   const values=Object.assign({},student.v||{});
+   const keepIds=new Set(keptCols.map(c=>c&&c.id).filter(Boolean));
+   Object.keys(values).forEach(key=>{if(!keepIds.has(key))delete values[key]});
+   return Object.assign({},student,{v:values});
+  });
+  return Object.assign({},sec,{cols:keptCols,stu});
+ }).filter(Boolean);
+}
+async function downloadSelectedExercisesExcel(){
+ mergeGradeBookFromStorage();
+ const selected=(S.sh||[]).filter(x=>x&&x.kind==="ex"&&selectedExerciseIds.has(String(x.id))).slice().sort((a,b)=>(Number(a.num)||0)-(Number(b.num)||0));
+ if(!selected.length)return toast("حددي تمريناً واحداً على الأقل أولاً");
+ if(!await persistBeforeExport())return false;
+ const sections=selectedExerciseSections(S.gradeBook&&S.gradeBook.secs,selected);
+ const exportState=Object.assign({},S,{sh:selected,gradeBook:Object.assign({},S.gradeBook||{},{secs:sections}),lab:[],par:[],weak:[],trash:[],legacyImports:[],pdfResults:[],archives:[]});
+ const result=await deliverStudentExcel("التمارين-المحددة-"+new Date().toISOString().slice(0,10)+".xlsx",exportState,"التمارين المحددة: "+selected.map(x=>x.num).join("، "));
+ if(result)toast("تم تجهيز Excel لعدد "+selected.length+" تمرين.");
+ return result;
 }
 async function downloadAllExercisesExcel(){
  mergeGradeBookFromStorage();

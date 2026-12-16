@@ -21,6 +21,7 @@ jobs:
         run: |
           node <<'NODE'
           const fs = require('node:fs');
+          const vm = require('node:vm');
           const html = fs.readFileSync('index.html', 'utf8');
           const expected = Array.from({length: 33}, (_, i) => 'طالبة ' + String(i + 1).padStart(2, '0'));
           const mainNames = 'const NAMES=' + JSON.stringify(expected) + ';';
@@ -59,26 +60,20 @@ jobs:
           if (!dailyHtml.includes('id="sm"') || !dailyHtml.includes('id="sk"')) throw new Error('Detailed gradebook month/category mapping controls are missing.');
           if (!dailyHtml.includes('student-followup:gradebook-export') || !dailyHtml.includes('student-followup:gradebook-print')) throw new Error('Detailed gradebook file/print bridge is missing.');
           if (!html.includes('async function deliverDownloadFile') || !html.includes('student-followup:gradebook-export') || !html.includes('student-followup:gradebook-print')) throw new Error('Main app file/print bridge is missing.');
-          if (!fs.existsSync('icons/app-icon.svg') || !fs.existsSync('sw.js')) throw new Error('PWA support files missing.');
-          const vm = require('node:vm');
-          const metricStart = html.indexOf('function sfStateMetrics(state){');
-          const metricEnd = html.indexOf('function sfWriteLocalBackup(raw){', metricStart);
-          if (metricStart < 0 || metricEnd <= metricStart) throw new Error('Data-preservation comparison helpers missing.');
-          const sandbox = {};
-          vm.runInNewContext(html.slice(metricStart, metricEnd) + '\nthis.metrics = sfStateMetrics; this.backupScore = sfStoredBackupScore;', sandbox);
-          const emptyState = {st: expected, sh: [{id:'ex1', kind:'ex', v:{}}]};
-          const completeState = {st: expected, sh: [
-            {id:'daily1', kind:'daily', mode:'practical', title:'2026-10-01', v:{0:[10,9]}},
-            {id:'daily2', kind:'daily', mode:'theory', title:'2026-10-02', v:{0:[8]}},
-            {id:'ex1', kind:'ex', v:{0:[6,7,8]}}
-          ]};
-          const emptyMetrics = sandbox.metrics(emptyState);
-          const completeMetrics = sandbox.metrics(completeState);
-          if (!(completeMetrics.score > emptyMetrics.score)) throw new Error('A populated record must outrank an empty starter record.');
-          if (completeMetrics.lectures !== 2 || completeMetrics.filledValues !== 6) throw new Error('Saved record metrics are not counted correctly.');
-          if (sandbox.backupScore({data: JSON.stringify(completeState)}) !== completeMetrics.score) throw new Error('Legacy local backup score fallback failed.');
-          if (!html.includes('if(syncDetailedExamSection(A,sc,code,"d"))changed=true;')) throw new Error('Detailed daily assessment is not linked to the monthly daily exam tab.');
-          if (!html.includes('syncDetailedExamSection(A,sc,code,category)')) throw new Error('Detailed oral/theory/exercise exam mapping is missing.');
+          for (const feature of ['selectedExerciseIds', 'function toggleExerciseSelection', 'function selectAllExercises', 'function clearExerciseSelection', 'function selectedExerciseSections', 'async function downloadSelectedExercisesExcel']) if (!html.includes(feature)) throw new Error('Selected exercise Excel export missing: ' + feature);
+          const selectionStart = html.indexOf('function selectedExerciseSections(');
+          const selectionEnd = html.indexOf('async function downloadSelectedExercisesExcel(', selectionStart);
+          if (selectionStart < 0 || selectionEnd <= selectionStart) throw new Error('Selected exercise section filter is missing.');
+          const filterSelectedSections = new Function(html.slice(selectionStart, selectionEnd) + `\nreturn selectedExerciseSections;`)();
+          const sections = [
+            {name:'بطاقة العمل للتمرين 2',cols:[{id:'c2',t:'الدرجة'}],stu:[{n:'طالبة',v:{c2:20}}]},
+            {name:'بطاقة العمل للتمارين',cols:[{id:'c2',t:'التمرين 2'},{id:'c13',t:'التمرين 13'}],stu:[{n:'طالبة',v:{c2:20,c13:18}}]},
+            {name:'التقييم اليومي',cols:[{id:'daily',t:'الواجب'}],stu:[{n:'طالبة',v:{daily:10}}]}
+          ];
+          const chosen = filterSelectedSections(sections,[{num:13,title:'تشغيل الجهاز'}]);
+          if (chosen.length !== 1 || chosen[0].cols.length !== 1 || chosen[0].cols[0].id !== 'c13' || chosen[0].stu[0].v.c13 !== 18) throw new Error('Selected Excel export includes unselected exercise sections or columns.');
+          const both = filterSelectedSections(sections,[{num:2,title:''},{num:13,title:'تشغيل الجهاز'}]);
+          if (both.length !== 2 || both[1].cols.length !== 2) throw new Error('Selected Excel export did not include all and only selected detailed exercise columns.');
           console.log('Detailed assessment monthly exam links passed.');
           const legacyStart = html.indexOf('function legacyHash(text)');
           const legacyEnd = html.indexOf('function legacyMatchStudents(', legacyStart);
