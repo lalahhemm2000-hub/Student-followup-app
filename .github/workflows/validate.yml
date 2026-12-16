@@ -59,6 +59,17 @@ jobs:
           if (!dailyHtml.includes('id="sm"') || !dailyHtml.includes('id="sk"')) throw new Error('Detailed gradebook month/category mapping controls are missing.');
           if (!dailyHtml.includes('student-followup:gradebook-export') || !dailyHtml.includes('student-followup:gradebook-print')) throw new Error('Detailed gradebook file/print bridge is missing.');
           if (!html.includes('async function deliverDownloadFile') || !html.includes('student-followup:gradebook-export') || !html.includes('student-followup:gradebook-print')) throw new Error('Main app file/print bridge is missing.');
+          for (const feature of ['selectedExerciseIds', 'function toggleExerciseSelection', 'function selectAllExercises', 'function clearExerciseSelection', 'function selectedExerciseSections', 'async function downloadSelectedExercisesExcel']) if (!html.includes(feature)) throw new Error('Selected exercise Excel export missing: ' + feature);
+          const selectionStart = html.indexOf('function selectedExerciseSections(');
+          const selectionEnd = html.indexOf('async function downloadSelectedExercisesExcel(', selectionStart);
+          if (selectionStart < 0 || selectionEnd <= selectionStart) throw new Error('Selected exercise section filter is missing.');
+          const selectionSandbox = {};
+          vm.runInNewContext(html.slice(selectionStart, selectionEnd) + '\nthis.filter = selectedExerciseSections;', selectionSandbox);
+          const sections = [{name:'بطاقة العمل للتمرين 2',cols:[]},{name:'بطاقة العمل للتمرين 13',cols:[]},{name:'التقييم اليومي',cols:[]}];
+          const chosen = selectionSandbox.filter(sections,[{num:13,title:'تشغيل الجهاز'}]);
+          if (chosen.length !== 1 || !chosen[0].name.includes('13')) throw new Error('Selected Excel export includes an unselected detailed exercise section.');
+          if (selectionSandbox.filter(sections,[{num:2,title:''},{num:13,title:'تشغيل الجهاز'}]).length !== 2) throw new Error('Selected Excel export did not include every selected detailed exercise section.');
+
           if (!fs.existsSync('icons/app-icon.svg') || !fs.existsSync('sw.js')) throw new Error('PWA support files missing.');
           const vm = require('node:vm');
           const metricStart = html.indexOf('function sfStateMetrics(state){');
