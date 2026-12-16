@@ -21,6 +21,7 @@ jobs:
         run: |
           node <<'NODE'
           const fs = require('node:fs');
+          const vm = require('node:vm');
           const html = fs.readFileSync('index.html', 'utf8');
           const expected = Array.from({length: 33}, (_, i) => 'طالبة ' + String(i + 1).padStart(2, '0'));
           const mainNames = 'const NAMES=' + JSON.stringify(expected) + ';';
