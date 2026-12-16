@@ -792,13 +792,32 @@ function selectAllExercises(){S.sh.filter(x=>x&&x.kind==="ex").forEach(x=>select
 function clearExerciseSelection(){selectedExerciseIds.clear();render()}
 function selectedExerciseSections(sections,exercises){
  const list=Array.isArray(sections)?sections:[];
- return list.filter(sec=>{
-  const label=String(sec&&sec.name||"")+" "+(Array.isArray(sec&&sec.cols)?sec.cols.map(c=>c&&c.t||"").join(" "):"");
-  return exercises.some(ex=>{
+ return list.map(sec=>{
+  const name=String(sec&&sec.name||"");
+  const cols=Array.isArray(sec&&sec.cols)?sec.cols:[];
+  const isWholeSection=exercises.some(ex=>{
    const num=String(ex&&ex.num||"").trim(),title=String(ex&&ex.title||"").trim();
-   return (num&&["تمرين "+num,"تمرين"+num,"التمرين "+num,"exercise "+num].some(t=>label.toLowerCase().includes(t.toLowerCase())))||(title&&label.includes(title));
+   return (num&&["تمرين "+num,"تمرين"+num,"التمرين "+num,"exercise "+num].some(t=>name.toLowerCase().includes(t.toLowerCase())))||(title&&name.includes(title));
   });
- });
+  if(isWholeSection)return sec;
+  const indices=cols.map((col,i)=>{
+   const label=String(col&&col.t||"");
+   const matched=exercises.some(ex=>{
+    const num=String(ex&&ex.num||"").trim(),title=String(ex&&ex.title||"").trim();
+    return (num&&["تمرين "+num,"تمرين"+num,"التمرين "+num,"exercise "+num].some(t=>label.toLowerCase().includes(t.toLowerCase())))||(title&&label.includes(title));
+   });
+   return matched?i:-1;
+  }).filter(i=>i>=0);
+  if(!indices.length)return null;
+  const keptCols=indices.map(i=>cols[i]);
+  const stu=(sec.stu||[]).map(student=>{
+   const values=Object.assign({},student.v||{});
+   const keepIds=new Set(keptCols.map(c=>c&&c.id).filter(Boolean));
+   Object.keys(values).forEach(key=>{if(!keepIds.has(key))delete values[key]});
+   return Object.assign({},student,{v:values});
+  });
+  return Object.assign({},sec,{cols:keptCols,stu});
+ }).filter(Boolean);
 }
 async function downloadSelectedExercisesExcel(){
  mergeGradeBookFromStorage();
