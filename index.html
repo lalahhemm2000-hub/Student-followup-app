@@ -1545,7 +1545,7 @@ if(S._mig11){delete S._mig11;[...new Set(S.sh.filter(x=>x.kind=="mex"&&x.mo).map
 render();autoSnap();setSv("ok");recoverLocalState();
 
 let deferredInstallPrompt=null;
-function isNativeCapacitorApp(){try{return !!(window.Capacitor&&typeof window.Capacitor.isNativePlatform==="function"&&window.Capacitor.isNativePlatform())}catch(e){return false}}
+function isNativeCapacitorApp(){try{return !!(window.AndroidDownloads&&typeof window.AndroidDownloads.saveFile==="function")}catch(e){return false}}
 function isInstalledPWA(){
  return !!((window.matchMedia&&(
   window.matchMedia("(display-mode: standalone)").matches||
@@ -1593,7 +1593,7 @@ function updateOfflineNote(){
  const n=document.getElementById("offlineNote");
  if(!n)return;
  if(isNativeCapacitorApp()){
-  n.textContent="نسخة Android تعمل من ملفات مضمّنة ويمكن فتحها دون إنترنت. بياناتها منفصلة عن نسخة المتصفح؛ لنقل بياناتك استخدمي تنزيل نسخة استرجاع كاملة (JSON) من النسخة الحالية ثم استيرادها داخل التطبيق الجديد.";
+  n.textContent="نسخة Android تفتح عنوان التطبيق نفسه وتخزّن صفحاته بعد أول تشغيل متصل لتعمل دون إنترنت لاحقاً. بياناتها محفوظة محلياً داخل التطبيق على هذا الجهاز ولا تتزامن تلقائياً مع المتصفح أو جهاز آخر؛ لنقلها استخدمي نسخة استرجاع كاملة (JSON) ثم استورديها.";
   return;
  }
  if(isInstalledPWA()){

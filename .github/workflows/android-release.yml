@@ -55,18 +55,6 @@ jobs:
       - name: Install pinned Capacitor packages
         run: npm install --no-audit --no-fund
 
-      - name: Package the current app for offline Android use
-        run: |
-          rm -rf www
-          mkdir -p www/icons
-          cp index.html grades.html manifest.webmanifest sw.js www/
-          cp icons/app-icon.svg www/icons/
-          test -s www/index.html
-          test -s www/grades.html
-          test -s www/manifest.webmanifest
-          test -s www/sw.js
-          test -s www/icons/app-icon.svg
-
       - name: Create Android project
         run: npx cap add android
 
@@ -159,4 +147,4 @@ jobs:
           TAG="student-followup-apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           gh release create "$TAG" "$APK" \
             --title "تطبيق متابعة الطالبات - APK #${GITHUB_RUN_NUMBER}" \
-            --notes "تطبيق Android مستقل يحتوي ملفات التطبيق داخله ويعمل دون اتصال بعد التثبيت. البيانات محلية على الجهاز، ولا يحتوي ملف APK على بيانات طالبات."
+            --notes "تطبيق Android يستخدم عنوان GitHub Pages نفسه الذي استخدمته الإصدارات السابقة للحفاظ على مساحة تخزين WebView. بعد أول فتح متصل، يخزّن Service Worker صفحات التطبيق المطلوبة للاستخدام دون اتصال. البيانات محلية على الجهاز ولا تتضمنها حزمة APK."
