@@ -86,6 +86,10 @@ input[type=text],input[type=number]{border:0;background:none;padding:0}
 td,th{border:1px solid #999}
 h1{display:none}
 }
+ 
+.copy-help{position:fixed;z-index:1000;left:10px;right:10px;bottom:10px;padding:12px;border:1px solid var(--bd);border-radius:12px;background:var(--card);box-shadow:0 4px 20px #0004;max-height:65vh;overflow:auto}
+.copy-help textarea{display:block;width:100%;min-height:180px;max-height:42vh;resize:vertical;margin:8px 0;font:13px/1.5 monospace;direction:auto}
+.copy-help .bar{margin-top:6px}
 </style>
 </head>
 <body>
@@ -202,6 +206,40 @@ function calc(sc,s,dp){
   return {g:g,tot:sp?sum/sp*sc.target:0,raw:sum,sp:sp};
 }
 function status(t){$("st").textContent=t}
+function showManualCopy(label,value,statusEl){
+ var panel=$("copy-help");
+ if(panel)panel.remove();
+ panel=document.createElement("div");panel.id="copy-help";panel.className="copy-help";
+ var heading=mk("b",label+" — النسخ اليدوي");
+ var hint=mk("p","النص محدد. على الهاتف اضغطي مطولاً داخل المربع ثم اختاري «نسخ».","mu");
+ var area=mk("textarea");area.readOnly=true;area.value=value;area.setAttribute("aria-label","النص المراد نسخه");
+ var bar=mk("div","","bar");
+ var select=mk("button","تحديد الكل","btn p");select.onclick=function(){area.focus();area.select();if(statusEl)statusEl.textContent="تم تحديد النص؛ اختاري نسخ من قائمة الهاتف."};
+ var close=mk("button","إغلاق","btn");close.onclick=function(){panel.remove()};
+ bar.append(select,close);panel.append(heading,hint,area,bar);document.body.appendChild(panel);
+ area.focus();area.select();
+ if(statusEl)statusEl.textContent="النسخ التلقائي غير متاح؛ النص جاهز للنسخ اليدوي في المربع الظاهر.";
+}
+async function copyTextCompat(value,label,statusEl){
+ var textValue=String(value??"");
+ try{
+  if(navigator.clipboard&&window.isSecureContext){
+   await navigator.clipboard.writeText(textValue);
+   if(statusEl)statusEl.textContent="تم النسخ ✓";
+   return true;
+  }
+ }catch(e){}
+ try{
+  var area=document.createElement("textarea");area.value=textValue;area.setAttribute("readonly","");
+  area.style.cssText="position:fixed;left:-9999px;top:0;opacity:0";
+  document.body.appendChild(area);area.focus();area.select();
+  var copied=false;try{copied=document.execCommand("copy")}catch(e){}
+  area.remove();
+  if(copied){if(statusEl)statusEl.textContent="تم النسخ ✓";return true}
+ }catch(e){}
+ showManualCopy(label,textValue,statusEl);
+ return false;
+}
 function save(){
   status("جارٍ الحفظ…");clearTimeout(timer);
   timer=setTimeout(function(){try{A.savedAt=Date.now();writeEmbeddedState(A);status("تم الحفظ ضمن بيانات التطبيق ✓")}catch(e){status("تعذّر الحفظ")}},400);
@@ -507,9 +545,9 @@ $("sg").onclick=function(){
   });
   save();buildEntry();status("اقترحت "+n+" خانة، راجعيها");
 };
-$("bk").onclick=async function(){try{await navigator.clipboard.writeText(JSON.stringify(A));$("bm").textContent="تم النسخ، احفظيه بملاحظات"}catch(e){prompt("انسخي هذا النص واحفظيه:",JSON.stringify(A))}};
+$("bk").onclick=function(){copyTextCompat(JSON.stringify(A),"نسخة التقييمات",$("bm"))};
 $("rs").onclick=function(){var t=prompt("الصقي النسخة الاحتياطية هنا:");if(t){if(load(t)){save();all();$("bm").textContent="تم الاسترجاع"}else $("bm").textContent="النص غير صحيح"}};
-$("cp").onclick=async function(){try{await navigator.clipboard.writeText(tsv("\t"));$("cm").textContent="تم النسخ، الصقيه في Excel"}catch(e){$("cm").textContent="تعذّر النسخ"}};
+$("cp").onclick=function(){copyTextCompat(tsv("\t"),"جدول الدرجات",$("cm"))};
 function load(d){try{var o=migrate(JSON.parse(d));if(o){A=o;A.secs.forEach(function(q){if(q.alt===undefined&&(q.name.indexOf("بطاقة العمل")>=0||q.name.indexOf("التمارين")>=0||q.name.indexOf("التمرين")>=0))q.alt=40});if(!(A.cur>=0&&A.cur<A.secs.length))A.cur=0;syncRoster();return true}}catch(e){}return false}
 function readMainState(){try{return JSON.parse(localStorage.getItem("mdt2")||"{}")||{}}catch(e){return {}}}
 function readMainRoster(){var m=readMainState();return Array.isArray(m.st)&&m.st.length?m.st.slice():["طالبة 01","طالبة 02","طالبة 03","طالبة 04","طالبة 05","طالبة 06","طالبة 07","طالبة 08","طالبة 09","طالبة 10","طالبة 11","طالبة 12","طالبة 13","طالبة 14","طالبة 15","طالبة 16","طالبة 17","طالبة 18","طالبة 19","طالبة 20","طالبة 21","طالبة 22","طالبة 23","طالبة 24","طالبة 25","طالبة 26","طالبة 27","طالبة 28","طالبة 29","طالبة 30","طالبة 31","طالبة 32","طالبة 33"]}
