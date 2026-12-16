@@ -27,7 +27,7 @@ input,textarea,select{font-family:inherit;background:var(--bg);color:var(--tx);b
 details{border:1px solid var(--bd);border-radius:10px;margin:8px 0;background:var(--bg)}
 summary{padding:10px 12px;cursor:pointer;font-weight:700;display:flex;justify-content:space-between;gap:8px;align-items:center}
 summary small{color:var(--mu);font-weight:400}
-.integrated-grades{margin:16px 0;padding:12px;border:1px solid var(--bd);border-radius:12px;background:var(--card)}.integrated-grades>summary{font-weight:800;cursor:pointer;color:var(--pr);padding:6px}.integrated-grades iframe{max-width:100%}
+.integrated-grades{margin:16px 0;padding:12px;border:1px solid var(--bd);border-radius:12px;background:var(--card)}.integrated-grades>summary{font-weight:800;cursor:pointer;color:var(--pr);padding:6px}.integrated-grades iframe{max-width:100%}.gradebook-frame{max-width:100%;overflow:hidden;border-radius:10px}
 .tools{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 8px;align-items:center}.tools input[type=text]{width:110px}
 .wrap{overflow-x:auto;padding:0 6px 8px}
 table{border-collapse:collapse;width:100%;min-width:520px;font-size:14px}
@@ -275,6 +275,11 @@ window.addEventListener("message",async ev=>{
  if(ev.origin!==location.origin||!d||RO)return;
  const frame=Array.from(document.querySelectorAll('iframe[title="التقييمات التفصيلية"]')).find(f=>f.contentWindow===ev.source);
  if(!frame)return;
+ if(d.type==="student-followup:gradebook-resize"){
+  const height=Number(d.height);
+  if(Number.isFinite(height))frame.style.height=Math.max(600,Math.min(6000,Math.ceil(height+12)))+"px";
+  return;
+ }
  if(d.type==="student-followup:gradebook-export"){
   if(typeof d.content!=="string"||d.content.length>2000000)return toast("ملف التصدير غير صالح أو حجمه أكبر من المسموح");
   const filename=String(d.filename||"درجات-التقييم.csv").replace(/[\\/:*?"<>|]/g,"").slice(0,100)||"درجات-التقييم.csv";
@@ -447,7 +452,7 @@ function pdfWorkbookDetailsSection(){
 function sumPage(){const D=S.sh.filter(s=>s.kind=="daily"),ab=(i,x)=>D.filter(d=>(d.att||{})[i]==x).length;let h=`<h2>ملخص الطالبات</h2><p class="sub">معدل كل طالبة بالنسبة المئوية، وعدد الغيابات والمجاز.</p><div class="wrap"><table><tr><th>الطالبة</th><th>التمارين</th><th>التقييم اليومي</th><th>الشهري</th><th>غياب</th><th>مجاز</th><th>بدون لاب كوت</th></tr>`;
 S.st.forEach((n,i)=>{h+=`<tr><td class="nm" style="cursor:pointer;color:var(--pr)" onclick="openCard(${i})">${esc(n)}</td><td>${pc("ex",i)}</td><td>${pc("dm",i)}</td><td>${pc("month",i)}</td><td>${ab(i,"a")||""}</td><td>${ab(i,"e")||""}</td><td>${(S.lab||[]).filter(l=>l.nm==n).length||""}</td></tr>`});return h+"</table></div>"+pdfResultsSection()}
 
-function gradeDetailsPage(){return `<h2>التقييمات التفصيلية</h2><p class="sub">دفتر مرن للأقسام والأعمدة والدرجات. بياناته مرتبطة ببيانات التطبيق، وتدخل ضمن النسخ الاحتياطية والمزامنة المشفّرة.</p><iframe title="التقييمات التفصيلية" src="./grades.html" loading="eager" style="display:block;width:100%;height:1250px;border:1px solid var(--bd);border-radius:12px;background:var(--bg)"></iframe>`}
+function gradeDetailsPage(){return `<h2>التقييمات التفصيلية</h2><p class="sub">قسم مدمج ضمن سجل التدريب والدرجات نفسه. جميع الإدخالات تبقى مرتبطة ببيانات الطالبات والنسخ الاحتياطية.</p><iframe title="التقييمات التفصيلية" class="gradebook-frame" src="./grades.html" loading="eager" style="display:block;width:100%;min-height:600px;height:600px;border:0;background:transparent"></iframe>`}
 function render(){mergeGradeBookFromStorage();syncDetailedGradeBookToSheets();$("#nav").innerHTML=navHtml();document.querySelectorAll("#nav a.on").forEach(a=>a.scrollIntoView({inline:"center",block:"nearest"}));const sh=V.id&&sh_(V.id);
 $("main").innerHTML=(RO?`<div class="ro"><span>📁 أرشيف: ${esc(S.info.year)} — ${esc(S.info.subject)} (للقراءة فقط)</span><button onclick="exitArchive()">رجوع للسنة الحالية</button></div>`:"")+`<div class="ph"><b>${esc(S.info.school)}</b><br>اسم المدرس: ${esc(S.info.teacher)} · المادة: ${esc(S.info.subject)} · الصف: ${esc(S.info.cls)} · السنة: ${esc(S.info.year)}</div>`+"<section>"+(sh?detail(sh):V.tab=="par"||V.tab=="weak"?recPage(V.tab):V.tab=="cal"?calPage():V.tab=="h1"?halfPage(0):V.tab=="h2"?halfPage(1):V.tab=="ann"?annPage():V.tab=="home"?homePage():V.tab=="yr"?yrPage():V.tab=="mex"?mexPage():V.tab=="al"?alPage():V.tab=="card"?cardPage():V.tab=="rec"?recMatrix():V.tab=="sum"?sumPage():V.tab=="st"?stPage():V.tab=="gdetail"?gradeDetailsPage():listPage(V.tab))+"</section>";if(RO)document.querySelectorAll("main input,main select,main textarea").forEach(e=>{if(e.type!="file")e.disabled=true})}
 document.addEventListener("input",e=>{const el=e.target;if(el.dataset.pdfRow!=null){if(RO)return;const i=Number(el.dataset.pdfRow),field=el.dataset.pdfField,limits={absence:10,participation:8,dailyExamTotal:28,exerciseTotal:360,oralRaw:40,theory:40,affiliateOral:50,affiliateTheory:50},row=S.pdfResults&&S.pdfResults[i];if(!row||!(field in limits))return;let value=el.value===""?null:Number(el.value);if(value!==null&&(!Number.isFinite(value)||value<0)){el.value=row[field]??"";return}if(value!==null){value=Math.round(value);value=Math.min(limits[field],value);el.value=value}row[field]=value;const calculated=pdfResultCalc(row),tr=el.closest("tr");Object.entries(calculated).forEach(([key,val])=>{const cell=tr.querySelector(`[data-pdf-calc="${key}"]`);if(cell)cell.textContent=val??""});save();return}if(el.dataset.n!=null){const s0=sh_(el.dataset.s);(s0.nt=s0.nt||{})[el.dataset.n]=el.value;save();return}if(el.dataset.j==null)return;const sh=sh_(el.dataset.s),i=+el.dataset.i,j=+el.dataset.j,mx=sh.cols[j][1];let v=el.value;if(v!==""&&+v>mx){v=mx;el.value=mx}
@@ -1540,6 +1545,7 @@ if(S._mig11){delete S._mig11;[...new Set(S.sh.filter(x=>x.kind=="mex"&&x.mo).map
 render();autoSnap();setSv("ok");recoverLocalState();
 
 let deferredInstallPrompt=null;
+function isNativeCapacitorApp(){try{return !!(window.Capacitor&&typeof window.Capacitor.isNativePlatform==="function"&&window.Capacitor.isNativePlatform())}catch(e){return false}}
 function isInstalledPWA(){
  return !!((window.matchMedia&&(
   window.matchMedia("(display-mode: standalone)").matches||
@@ -1548,6 +1554,11 @@ function isInstalledPWA(){
 }
 function updateInstallUI(){
  const b=document.getElementById("installBtn");
+ if(isNativeCapacitorApp()){
+  if(b)b.hidden=true;
+  updateOfflineNote();
+  return;
+ }
  if(isInstalledPWA()){
   if(b)b.hidden=true;
   updateOfflineNote();
@@ -1581,6 +1592,10 @@ async function installPWA(){
 function updateOfflineNote(){
  const n=document.getElementById("offlineNote");
  if(!n)return;
+ if(isNativeCapacitorApp()){
+  n.textContent="نسخة Android تعمل من ملفات مضمّنة ويمكن فتحها دون إنترنت. بياناتها منفصلة عن نسخة المتصفح؛ لنقل بياناتك استخدمي تنزيل نسخة استرجاع كاملة (JSON) من النسخة الحالية ثم استيرادها داخل التطبيق الجديد.";
+  return;
+ }
  if(isInstalledPWA()){
   n.textContent=navigator.onLine
    ?"أنتِ داخل التطبيق المثبّت. افتحيه من أيقونته؛ تُحفظ البيانات محلياً على هذا الجهاز."
