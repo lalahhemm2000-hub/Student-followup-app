@@ -505,7 +505,7 @@ function tsv(sep){
 function doPrint(){
   $("pt").textContent=sec().name+" — "+new Date().toLocaleDateString("ar-IQ");
   if(window.parent!==window){
-    try{window.parent.postMessage({type:"student-followup:gradebook-print"},location.origin);status("تم إرسال طلب الطباعة إلى التطبيق الرئيسي")}
+    try{window.parent.postMessage({type:"student-followup:gradebook-print"},location.origin);status("تم فتح طلب معاينة الطباعة في التطبيق الرئيسي؛ هذا لا ينزّل ملفاً.")}
     catch(e){status("تعذّر إرسال طلب الطباعة")}
     return;
   }
@@ -604,7 +604,7 @@ function init(){
     const content=String.fromCharCode(0xFEFF)+tsv(",");
     if(window.parent!==window){
       window.parent.postMessage({type:"student-followup:gradebook-export",filename:"درجات-التقييم.csv",content:content},location.origin);
-      status("تم إرسال ملف الدرجات إلى التطبيق الرئيسي");
+      status("تم تجهيز ملف الدرجات للتنزيل من التطبيق الرئيسي.");
       return;
     }
     const blob=new Blob([content],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");

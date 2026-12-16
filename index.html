@@ -455,7 +455,7 @@ S.st.forEach((n,i)=>{h+=`<tr><td class="nm" style="cursor:pointer;color:var(--pr
 
 function gradeDetailsPage(){return `<h2>التقييمات التفصيلية</h2><p class="sub">قسم مدمج ضمن سجل التدريب والدرجات نفسه. جميع الإدخالات تبقى مرتبطة ببيانات الطالبات والنسخ الاحتياطية.</p><iframe title="التقييمات التفصيلية" class="gradebook-frame" src="./grades.html" loading="eager" style="display:block;width:100%;min-height:600px;height:600px;border:0;background:transparent"></iframe>`}
 function render(){mergeGradeBookFromStorage();syncDetailedGradeBookToSheets();$("#nav").innerHTML=navHtml();document.querySelectorAll("#nav a.on").forEach(a=>a.scrollIntoView({inline:"center",block:"nearest"}));const sh=V.id&&sh_(V.id);
-$("main").innerHTML=(RO?`<div class="ro"><span>📁 أرشيف: ${esc(S.info.year)} — ${esc(S.info.subject)} (للقراءة فقط)</span><button onclick="exitArchive()">رجوع للسنة الحالية</button></div>`:"")+`<div class="ph"><b>${esc(S.info.school)}</b><br>اسم المدرس: ${esc(S.info.teacher)} · المادة: ${esc(S.info.subject)} · الصف: ${esc(S.info.cls)} · السنة: ${esc(S.info.year)}</div>`+"<section>"+(sh?detail(sh):V.tab=="par"||V.tab=="weak"?recPage(V.tab):V.tab=="cal"?calPage():V.tab=="h1"?halfPage(0):V.tab=="h2"?halfPage(1):V.tab=="ann"?annPage():V.tab=="home"?homePage():V.tab=="yr"?yrPage():V.tab=="mex"?mexPage():V.tab=="al"?alPage():V.tab=="card"?cardPage():V.tab=="rec"?recMatrix():V.tab=="sum"?sumPage():V.tab=="st"?stPage():V.tab=="gdetail"?gradeDetailsPage():listPage(V.tab))+"</section>";if(RO)document.querySelectorAll("main input,main select,main textarea").forEach(e=>{if(e.type!="file")e.disabled=true})}
+$("main").innerHTML=(RO?`<div class="ro"><span>📁 أرشيف: ${esc(S.info.year)} — ${esc(S.info.subject)} (للقراءة فقط)</span><button onclick="exitArchive()">رجوع للسنة الحالية</button></div>`:"")+`<div class="ph"><b>${esc(S.info.school)}</b><br>اسم المدرس: ${esc(S.info.teacher)} · المادة: ${esc(S.info.subject)} · الصف: ${esc(S.info.cls)} · السنة: ${esc(S.info.year)}</div><div class="export-tools" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button type="button" onclick="downloadCurrentPageExcel()">تنزيل الصفحة الحالية Excel</button><button type="button" onclick="downloadCurrentExcel()">تنزيل كل الصفحات Excel</button></div>`+"<section>"+(sh?detail(sh):V.tab=="par"||V.tab=="weak"?recPage(V.tab):V.tab=="cal"?calPage():V.tab=="h1"?halfPage(0):V.tab=="h2"?halfPage(1):V.tab=="ann"?annPage():V.tab=="home"?homePage():V.tab=="yr"?yrPage():V.tab=="mex"?mexPage():V.tab=="al"?alPage():V.tab=="card"?cardPage():V.tab=="rec"?recMatrix():V.tab=="sum"?sumPage():V.tab=="st"?stPage():V.tab=="gdetail"?gradeDetailsPage():listPage(V.tab))+"</section>";if(RO)document.querySelectorAll("main input,main select,main textarea").forEach(e=>{if(e.type!="file")e.disabled=true})}
 document.addEventListener("input",e=>{const el=e.target;if(el.dataset.pdfRow!=null){if(RO)return;const i=Number(el.dataset.pdfRow),field=el.dataset.pdfField,limits={absence:10,participation:8,dailyExamTotal:28,exerciseTotal:360,oralRaw:40,theory:40,affiliateOral:50,affiliateTheory:50},row=S.pdfResults&&S.pdfResults[i];if(!row||!(field in limits))return;let value=el.value===""?null:Number(el.value);if(value!==null&&(!Number.isFinite(value)||value<0)){el.value=row[field]??"";return}if(value!==null){value=Math.round(value);value=Math.min(limits[field],value);el.value=value}row[field]=value;const calculated=pdfResultCalc(row),tr=el.closest("tr");Object.entries(calculated).forEach(([key,val])=>{const cell=tr.querySelector(`[data-pdf-calc="${key}"]`);if(cell)cell.textContent=val??""});save();return}if(el.dataset.n!=null){const s0=sh_(el.dataset.s);(s0.nt=s0.nt||{})[el.dataset.n]=el.value;save();return}if(el.dataset.j==null)return;const sh=sh_(el.dataset.s),i=+el.dataset.i,j=+el.dataset.j,mx=sh.cols[j][1];let v=el.value;if(v!==""&&+v>mx){v=mx;el.value=mx}
 (sh.v[i]=sh.v[i]||sh.cols.map(()=>""))[j]=v===""?"":+v;if(sh.kind=="daily"&&sh.cols[j][0]=="امتحان يومي"){sh.hasExam=true;const e=$("#exm");if(e)e.innerHTML=exmHtml(sh);el.closest("td").classList.remove("ms")}if(sh.ai&&sh.ai[i]){delete sh.ai[i];el.closest("tr").querySelectorAll("td").forEach(td=>td.classList.remove("ai"))}
 if(sh.kind=="mex"||sh.kind=="daily"||sh.kind=="ex")syncDerivedForSheet(sh);if(sh.kind=="ann"){save();return}const tr=el.closest("tr"),t=tot(sh,i),tt=tr.querySelector(".tot");if(tt)tt.textContent=t??"";const rs=tr.querySelector(".rs");if(rs)rs.innerHTML=res(sh,t,i);const wk=tr.querySelector(".wk");if(wk)wk.textContent=pr(sh,i);const av=$("#av");if(av)av.textContent=stat(sh)[0];save()});
@@ -774,6 +774,44 @@ async function persistBeforeExport(){
   if(!ok)toast("حُفظت البيانات الأساسية، لكن نسخة الاسترداد الإضافية لم تؤكد الحفظ.");
   return !!ok;
  }catch(e){toast("تعذر تأكيد نسخة الاسترداد؛ لم أغيّر أو أحذف السجلات.");return false}
+}
+function buildSinglePageExcelWorkbook(rows,sheetTitle){
+ const name=excelSheetName(sheetTitle||"الصفحة الحالية",{});
+ const files=[
+ ["[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'],
+ ["_rels/.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+ ["xl/workbook.xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="'+excelXmlEscape(name)+'" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+ ["xl/_rels/workbook.xml.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'],
+ ["xl/worksheets/sheet1.xml",excelSheetXml(rows)]
+ ];
+ return excelZip(files);
+}
+async function downloadCurrentPageExcel(){
+ const root=document.querySelector("main");if(!root)return toast("تعذر تحديد الصفحة الحالية");
+ const rows=[["الصفحة",((root.querySelector("h1,h2,h3")||{}).textContent||TABS.find(x=>x[0]===V.tab)?.[1]||"الصفحة الحالية").trim()],["تاريخ التصدير",new Date().toLocaleString("ar-IQ")],[]];
+ let tables=[...root.querySelectorAll("table")];
+ root.querySelectorAll("iframe").forEach(frame=>{try{const doc=frame.contentDocument;if(doc)tables.push(...doc.querySelectorAll("table"))}catch(e){}});
+ if(tables.length){
+  tables.forEach((table,ti)=>{
+   if(ti)rows.push([]);
+   table.querySelectorAll("tr").forEach(tr=>{
+    const cells=[...tr.querySelectorAll("th,td")].map(td=>{
+     const field=td.querySelector("input,textarea,select");
+     if(field)return field.type==="checkbox"?(field.checked?"نعم":"لا"):(field.value||"");
+     return (td.innerText||td.textContent||"").replace(/\\s+/g," ").trim();
+    });
+    if(cells.length)rows.push(cells);
+   });
+  });
+ }else{
+  const text=(root.innerText||"").split("\\n").map(x=>x.trim()).filter(Boolean);
+  text.forEach(line=>rows.push([line]));
+ }
+ if(rows.length<=3)return toast("هذه الصفحة لا تحتوي بيانات قابلة للتصدير");
+ if(!await persistBeforeExport())return false;
+ const pageName=(TABS.find(x=>x[0]===V.tab)||[])[1]||"الصفحة الحالية";
+ const safe=pageName.replace(/[\\/:*?"<>|]/g,"-");
+ return deliverDownloadFile(safe+"-"+new Date().toISOString().slice(0,10)+".xlsx",buildSinglePageExcelWorkbook(rows,pageName));
 }
 async function downloadCurrentExcel(){
  mergeGradeBookFromStorage();
