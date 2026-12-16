@@ -52,6 +52,7 @@ jobs:
           const capacitor = JSON.parse(fs.readFileSync('capacitor.config.json', 'utf8'));
           if (capacitor.server?.url !== 'https://lalahhemm2000-hub.github.io/Student-followup-app/') throw new Error('Android WebView origin must stay stable to preserve existing app storage.');
           if (!(capacitor.server?.allowNavigation || []).includes('lalahhemm2000-hub.github.io')) throw new Error('Android navigation allowlist is missing the app origin.');
+          if (capacitor.appId !== 'com.lalahhemm2000.studentfollowup2026') throw new Error('Android must use the parallel-install package ID until a persistent signing key is configured.');
           if (!html.includes('navigator.serviceWorker.register("./sw.js"')) throw new Error('Service worker registration missing.');
           if (!html.includes('student-followup-local-backup-v1') || !html.includes('function recoverLocalState()') || !html.includes('storeMainState(S)')) throw new Error('Durable local recovery copy is missing from the main app.');
           if (!dailyHtml.includes('function queueEmbeddedBackup(raw)') || !dailyHtml.includes('student-followup-local-backup-v1')) throw new Error('Detailed gradebook local recovery copy is missing.');
