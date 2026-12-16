@@ -115,7 +115,8 @@ h1{display:none}
 </label>
 </div>
 <p class="mu noprint">حددي الشهر هنا عندما يكون اسم القسم عاماً. «امتحان عملي» يُعامل كدرجة شفوي، و«بطاقة العمل / التمارين» كتقييم تمارين. العملي النهائي ناتج جمعهما ولا يُرحّل كدرجة مستقلة. لا تتغير الدرجات المدخلة عند تغيير هذه الخيارات.</p>
-<div class="tabs"><button data-t="e" class="on">الإدخال</button><button data-t="r">الدرجات</button><button data-t="s">الأعمدة</button><button data-t="l">السجلات المرتبطة</button></div>
+<div class="bar noprint"><button class="btn" id="gx">⬇ تنزيل Excel</button><span class="st" id="gxstatus"></span></div>
+ <div class="tabs"><button data-t="e" class="on">الإدخال</button><button data-t="r">الدرجات</button><button data-t="s">الأعمدة</button><button data-t="l">السجلات المرتبطة</button></div>
 <div id="pt"></div>
 
 <div id="te" class="card">
@@ -502,6 +503,38 @@ function tsv(sep){
     rows.push([i+1,s.n].concat(sc.cols.map(function(c,j){return r&&r.g[j]!==null&&r.g[j]!==undefined?fg(r.g[j]):""}),[r?f2(r.tot):(s.x?"انتساب":"")].concat(sc.alt?[!r?"":f2(r.tot/sc.target*sc.alt)]:[])))});
   return rows.map(function(r){return r.map(function(v){var x=String(v??"");if(sep===",")return /[",\r\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x;return x.replace(/[\t\r\n]/g," ")}).join(sep)}).join("\r\n");
 }
+function doExcelExport(){
+  var sc=sec(),pane=({e:$("te"),r:$("tr"),s:$("ts"),l:$("tl")})[tab]||$("tr");
+  var label=({e:"الإدخال",r:"الدرجات",s:"الأعمدة",l:"السجلات المرتبطة"})[tab]||"الدرجات";
+  var rows=[["القسم",sc.name||"درجات التقييم"],["الشهر",sc.mo||""],["التبويب",label],["الدرجة المستهدفة",sc.target||""],[]];
+  var tables=pane?[...pane.querySelectorAll("table")]:[];
+  tables.forEach(function(table,ti){
+    if(ti)rows.push([]);
+    table.querySelectorAll("tr").forEach(function(tr){
+      var cells=[...tr.querySelectorAll("th,td")].map(function(td){
+        var field=td.querySelector("input,textarea,select");
+        if(field)return field.type==="checkbox"?(field.checked?"نعم":"لا"):(field.value||"");
+        return (td.innerText||td.textContent||"").replace(/\s+/g," ").trim();
+      });
+      if(cells.length)rows.push(cells);
+    });
+  });
+  if(rows.length<=5&&pane){
+    (pane.innerText||"").split("\n").map(function(x){return x.trim()}).filter(Boolean).forEach(function(x){rows.push([x])});
+  }
+  if(rows.length<=5){status("لا توجد بيانات ظاهرة للتنزيل في هذا التبويب.");return}
+  var day=new Date().toISOString().slice(0,10);
+  var safe=String(sc.name||"درجات-التقييم").replace(/[\\/:*?"<>|]/g,"-").slice(0,70);
+  var filename=safe+"-"+label+"-"+day+".xlsx";
+  if(window.parent!==window){
+    window.parent.postMessage({type:"student-followup:gradebook-xlsx",filename:filename,title:sc.name||"درجات التقييم",rows:rows},location.origin);
+    status("تم تجهيز ملف Excel؛ احفظيه من بطاقة الملف التي تظهر بالتطبيق.");
+    return;
+  }
+  var csv="\uFEFF"+rows.map(function(r){return r.map(function(v){var x=String(v??"");return /[",\r\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}).join(",")}).join("\r\n");
+  var blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=safe+"-"+day+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},1500);
+}
 function doPrint(){
   $("pt").textContent=sec().name+" — "+new Date().toLocaleDateString("ar-IQ");
   if(window.parent!==window){
@@ -530,7 +563,7 @@ $("add").onclick=function(){var sc=sec();sc.stu.push({n:"",x:false,v:{}});buildE
 $("ac").onclick=function(){sec().cols.push({id:rid(),t:"عمود جديد",ty:"n",d:10,p:4});save();buildCols()};
 $("tg").oninput=function(){var v=+$("tg").value;if(v>0){sec().target=v;save()}};
 $("ta").oninput=function(){var v=+$("ta").value;sec().alt=v>0?v:0;save()};
-$("pe").onclick=doPrint;$("pr").onclick=doPrint;
+$("pe").onclick=doPrint;$("pr").onclick=doPrint;$("gx").onclick=doExcelExport;
 $("sh").onclick=function(){showHint=!showHint;$("sh").textContent=showHint?"إخفاء المستحق المقترح":"إظهار المستحق المقترح";buildEntry()};
 $("sg").onclick=function(){
   var sc=sec(),others=A.secs.filter(function(q){return q!==sc&&!q.cols.some(function(k){return k.ty==="l"&&k.ref===sc.id})}),cols=sc.cols.filter(function(c){return c.ty==="n"});
