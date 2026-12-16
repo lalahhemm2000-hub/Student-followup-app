@@ -6,6 +6,23 @@ on:
     paths:
       - "package.json"
       - "capacitor.config.json"
+      - "index.html"
+      - "grades.html"
+      - "manifest.webmanifest"
+      - "sw.js"
+      - "icons/**"
+      - "www/**"
+      - ".github/workflows/android-release.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "capacitor.config.json"
+      - "index.html"
+      - "grades.html"
+      - "manifest.webmanifest"
+      - "sw.js"
+      - "icons/**"
       - "www/**"
       - ".github/workflows/android-release.yml"
   workflow_dispatch:
@@ -37,6 +54,18 @@ jobs:
 
       - name: Install pinned Capacitor packages
         run: npm install --no-audit --no-fund
+
+      - name: Package the current app for offline Android use
+        run: |
+          rm -rf www
+          mkdir -p www/icons
+          cp index.html grades.html manifest.webmanifest sw.js www/
+          cp icons/app-icon.svg www/icons/
+          test -s www/index.html
+          test -s www/grades.html
+          test -s www/manifest.webmanifest
+          test -s www/sw.js
+          test -s www/icons/app-icon.svg
 
       - name: Create Android project
         run: npx cap add android
@@ -111,14 +140,23 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
 
+      - name: Upload APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: student-followup-apk-${{ github.run_number }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Publish APK to GitHub Releases
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          TAG="student-followup-apk-${GITHUB_RUN_NUMBER}"
+          TAG="student-followup-apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           gh release create "$TAG" "$APK" \
             --title "تطبيق متابعة الطالبات - APK #${GITHUB_RUN_NUMBER}" \
-            --notes "تطبيق Android يفتح نسخة GitHub Pages الثابتة. تحديثات الواجهة تصل من الرابط نفسه، ولا يحتوي ملف APK على أسماء أو درجات طالبات."
+            --notes "تطبيق Android مستقل يحتوي ملفات التطبيق داخله ويعمل دون اتصال بعد التثبيت. البيانات محلية على الجهاز، ولا يحتوي ملف APK على بيانات طالبات."
