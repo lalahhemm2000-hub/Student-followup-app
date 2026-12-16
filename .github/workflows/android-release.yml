@@ -13,6 +13,18 @@ on:
       - "icons/**"
       - "www/**"
       - ".github/workflows/android-release.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "capacitor.config.json"
+      - "index.html"
+      - "grades.html"
+      - "manifest.webmanifest"
+      - "sw.js"
+      - "icons/**"
+      - "www/**"
+      - ".github/workflows/android-release.yml"
   workflow_dispatch:
 
 permissions:
@@ -128,7 +140,16 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
 
+      - name: Upload APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: student-followup-apk-${{ github.run_number }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Publish APK to GitHub Releases
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
