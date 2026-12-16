@@ -1023,24 +1023,25 @@ function renderDownloadPanel(){
  }
  panel.replaceChildren();
  const head=document.createElement("div");head.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px";
- const title=document.createElement("b");title.textContent="الملفات جاهزة للحفظ";
+ const title=document.createElement("b");title.textContent="الملف جاهز للحفظ على الهاتف";
  const close=document.createElement("button");close.type="button";close.textContent="إخفاء";close.style.cssText="padding:5px 10px";
  close.onclick=()=>panel.remove();head.append(title,close);panel.appendChild(head);
  sfDownloadItems.forEach(item=>{
   const row=document.createElement("div");row.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--bd)";
   const name=document.createElement("span");name.textContent=item.filename;name.style.cssText="flex:1;min-width:140px;font-size:13px;overflow-wrap:anywhere";
-  const link=document.createElement("a");link.href=item.url;link.download=item.filename;link.textContent="تنزيل الملف";link.style.cssText="display:inline-block;padding:8px 12px;border-radius:8px;background:var(--pr);color:#fff;text-decoration:none;font-weight:700";
-  link.addEventListener("click",()=>{setTimeout(()=>{try{URL.revokeObjectURL(item.url)}catch(e){}},60000);toast("أُرسل طلب التنزيل. افحصي إشعار التنزيلات أو مجلد Downloads.")});
-  const share=document.createElement("button");share.type="button";share.textContent="مشاركة / حفظ";
+  const share=document.createElement("button");share.type="button";share.textContent="حفظ / مشاركة";
+  share.style.cssText="padding:8px 12px;border-radius:8px;background:var(--pr);color:#fff;font-weight:700";
   share.onclick=()=>{
    try{
     const file=new File([item.blob],item.filename,{type:item.blob.type||"application/octet-stream"});
     if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
-     navigator.share({title:item.filename,files:[file]}).then(()=>toast("اكتملت المشاركة. اختاري مكان حفظ الملف.")).catch(e=>{if(e&&e.name!=="AbortError")toast("تعذرت المشاركة؛ استخدمي زر تنزيل الملف.")});
-    }else toast("المشاركة غير متاحة؛ استخدمي زر تنزيل الملف.");
-   }catch(e){toast("المشاركة غير متاحة؛ استخدمي زر تنزيل الملف.")}
+     navigator.share({title:item.filename,files:[file]}).then(()=>toast("اختاري «الملفات» أو «التنزيلات» لحفظ الملف على الهاتف.")).catch(e=>{if(e&&e.name!=="AbortError")toast("تعذرت المشاركة. يمكنك استخدام «تنزيل بديل».")});
+    }else toast("الحفظ بالمشاركة غير متاح في هذا الوضع. استخدمي «تنزيل بديل».");
+   }catch(e){toast("تعذرت المشاركة. يمكنك استخدام «تنزيل بديل».")}
   };
-  row.append(name,link,share);panel.appendChild(row);
+  const link=document.createElement("a");link.href=item.url;link.download=item.filename;link.textContent="تنزيل بديل";link.style.cssText="display:inline-block;padding:8px 12px;border-radius:8px;background:var(--pr2);color:var(--pr);text-decoration:none;font-weight:700";
+  link.addEventListener("click",()=>{setTimeout(()=>{try{URL.revokeObjectURL(item.url)}catch(e){}},60000);toast("أُرسل طلب التنزيل البديل إلى النظام.")});
+  row.append(name,share,link);panel.appendChild(row);
  });
 }
 function showDownloadFile(filename,blob){
@@ -1050,7 +1051,7 @@ function showDownloadFile(filename,blob){
  renderDownloadPanel();
  const panel=document.getElementById("sf-download-panel");
  if(panel)panel.scrollIntoView({behavior:"smooth",block:"nearest"});
- toast("الملف جاهز. اضغطي «تنزيل الملف» في اللوحة الظاهرة أسفل الشاشة.");
+ toast("الملف جاهز. اضغطي «حفظ / مشاركة» واختاري «الملفات» لحفظه على الهاتف.");
  return true;
 }
 async function deliverDownloadFile(filename,blob){
@@ -1539,14 +1540,56 @@ if(S._mig11){delete S._mig11;[...new Set(S.sh.filter(x=>x.kind=="mex"&&x.mo).map
 render();autoSnap();setSv("ok");recoverLocalState();
 
 let deferredInstallPrompt=null;
-window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstallPrompt=e;const b=document.getElementById("installBtn");if(b)b.hidden=false});
-async function installPWA(){if(!deferredInstallPrompt){toast("من قائمة المتصفح اختاري: إضافة إلى الشاشة الرئيسية");return}deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;const b=document.getElementById("installBtn");if(b)b.hidden=true}
+function isInstalledPWA(){
+ return !!((window.matchMedia&&(
+  window.matchMedia("(display-mode: standalone)").matches||
+  window.matchMedia("(display-mode: fullscreen)").matches
+ ))||window.navigator.standalone===true);
+}
+function updateInstallUI(){
+ const b=document.getElementById("installBtn");
+ if(isInstalledPWA()){
+  if(b)b.hidden=true;
+  updateOfflineNote();
+  return;
+ }
+ if(b)b.hidden=!deferredInstallPrompt;
+}
+window.addEventListener("beforeinstallprompt",e=>{
+ e.preventDefault();deferredInstallPrompt=e;updateInstallUI();
+});
+window.addEventListener("appinstalled",()=>{
+ deferredInstallPrompt=null;updateInstallUI();
+ toast("تم تثبيت التطبيق. افتحيه من أيقونته على الشاشة الرئيسية.");
+});
+async function installPWA(){
+ if(isInstalledPWA()){
+  toast("التطبيق مثبت ويعمل بالفعل بواجهة مستقلة.");
+  return;
+ }
+ if(!deferredInstallPrompt){
+  toast("لتشغيله كتطبيق مستقل، افتحي قائمة الخيارات واختاري «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».");
+  return;
+ }
+ const prompt=deferredInstallPrompt;
+ deferredInstallPrompt=null;
+ await prompt.prompt();
+ const choice=await prompt.userChoice;
+ updateInstallUI();
+ if(choice&&choice.outcome==="accepted")toast("بدأ تثبيت التطبيق. افتحيه بعد ذلك من أيقونته.");
+}
 function updateOfflineNote(){
  const n=document.getElementById("offlineNote");
  if(!n)return;
+ if(isInstalledPWA()){
+  n.textContent=navigator.onLine
+   ?"أنتِ داخل التطبيق المثبّت. افتحيه من أيقونته؛ تُحفظ البيانات محلياً على هذا الجهاز."
+   :"أنتِ داخل التطبيق المثبّت ودون اتصال. يمكنك متابعة العمل على البيانات المحفوظة بهذا الجهاز.";
+  return;
+ }
  n.textContent=navigator.onLine
-  ?"الاتصال متاح. تُحفظ التغييرات محلياً؛ استخدمي المزامنة المشفّرة من صفحة الطالبات لنقلها بين الأجهزة."
-  :"أنتِ دون اتصال. يمكنك متابعة العمل على البيانات المحفوظة بهذا الجهاز.";
+  ?"لتشغيله كتطبيق مستقل دون شريط المتصفح، اضغطي «تثبيت التطبيق» ثم افتحيه من أيقونته على الشاشة الرئيسية."
+  :"أنتِ دون اتصال. يمكنك متابعة العمل على البيانات المحفوظة بهذا الجهاز بعد التثبيت الأول.";
 }
 window.addEventListener("online",updateOfflineNote);
 window.addEventListener("offline",updateOfflineNote);
