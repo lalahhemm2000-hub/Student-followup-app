@@ -65,7 +65,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("android/app/src/main/java/com/lalahhemm2000/studentfollowup/MainActivity.java")
+          p = Path("android/app/src/main/java/com/lalahhemm2000/studentfollowup2026/MainActivity.java")
           s = p.read_text()
           s = s.replace("import com.getcapacitor.BridgeActivity;", """import com.getcapacitor.BridgeActivity;
           import android.os.Bundle;
@@ -147,4 +147,4 @@ jobs:
           TAG="student-followup-apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           gh release create "$TAG" "$APK" \
             --title "تطبيق متابعة الطالبات - APK #${GITHUB_RUN_NUMBER}" \
-            --notes "تطبيق Android يستخدم عنوان GitHub Pages نفسه الذي استخدمته الإصدارات السابقة للحفاظ على مساحة تخزين WebView. بعد أول فتح متصل، يخزّن Service Worker صفحات التطبيق المطلوبة للاستخدام دون اتصال. البيانات محلية على الجهاز ولا تتضمنها حزمة APK."
+            --notes "نسخة Android جديدة تُثبّت بجانب التطبيق السابق ولا تستبدله، لتجنب تعارض مفاتيح التوقيع وحماية بيانات النسخة المثبتة. افتحي النسخة القديمة أولاً وخذي نسخة استرجاع كاملة JSON، ثم استورديها هنا وتحققي من السجلات قبل حذف النسخة القديمة. يستخدم التطبيق عنوان GitHub Pages نفسه ويخزّن صفحاته بعد أول فتح متصل للاستخدام دون اتصال. البيانات محلية على الجهاز ولا تتضمنها حزمة APK."
