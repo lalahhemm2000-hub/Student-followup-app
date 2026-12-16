@@ -399,7 +399,7 @@ if(k==="dpr"||k==="dth"||k==="dboth"){
   out+=L.map(s=>{const v=Object.values(s.att||{});return "<button class=\"row\" onclick=\"go('"+k+"','"+s.id+"')\"><b>"+esc(s.title)+"</b><small>غياب "+v.filter(x=>x==="a").length+" · مجاز "+v.filter(x=>x==="e").length+" · "+String(s.taken||s.theoryTaken||"").slice(0,45)+"</small></button>"}).join("")||"<p class=\"sub\">ماكو محاضرات بهذا القسم بعد.</p>";
   return out;
  }
-if(k=="ex")return `<h2>استمارات التمارين</h2><p class="sub">29 تمرين، لكل واحد صفحته ودرجاته ومحتواه. اضغطي على التمرين.</p><div class="grid">${S.sh.filter(s=>s.kind=="ex").sort((a,b)=>a.num-b.num).map(s=>{const[a,n]=stat(s);return `<button class="cd" onclick="go('ex','${s.id}')"><b>${s.num}</b><span>${esc(s.title)||"(بدون اسم)"}</span><small>${n}/${S.st.length} طالبة · معدل ${a}</small></button>`}).join("")}</div>`;
+if(k=="ex")return `<h2>استمارات التمارين</h2><p class="sub">كل التمارين المسجلة وبطاقات العمل ودرجات الطالبات. يمكنك تنزيلها كلها في ملف Excel واحد.</p><div class="add"><button class="btn2" onclick="downloadAllExercisesExcel()">📊 تنزيل كل التمارين Excel</button></div><div class="grid">${S.sh.filter(s=>s.kind=="ex").sort((a,b)=>a.num-b.num).map(s=>{const[a,n]=stat(s);return `<button class="cd" onclick="go('ex','${s.id}')"><b>${s.num}</b><span>${esc(s.title)||"(بدون اسم)"}</span><small>${n}/${S.st.length} طالبة · معدل ${a}</small></button>`}).join("")}</div>`;
 const L=S.sh.filter(s=>s.kind==k).sort((a,b)=>k=="daily"?(b.title>a.title?1:-1):k=="ce"?((b.date||"")>(a.date||"")?1:-1):((b.mo||"")>(a.mo||"")?1:-1));
 const info={daily:"كل حصة: تاريخها وشنو أخذتي والخطة اليومية، مع استمارة التقييم اليومي. الكل حاضرات تلقائياً وتأشّرين الغائبة أو المجازة. وتدخلين السلوك والمشاركات والمستلزمات والواجب والامتحان اليومي بالاسم والدرجة.",ce:"امتحان نهاية الفصل: اسمه وتاريخه وبعدها تدخلين الطالبة والدرجة وتنزل تلقائياً. ينحسب ضمن الامتحانات اليومية بالتقييم الشهري حسب تاريخه.",dm:"استمارة المتابعة اليومية الشهرية من 20: حضور 4، سلوك 4، مشاركات 4، مستلزمات 4، امتحانات يومية وواجبات 4. كلها تنحسب من الحصص.",month:"سجل الدرجات الشهري: النظري من 40 + التقييم اليومي من 20 + معدل التمارين العملية والشفوي (كل منهما من 40) = 100."}[k];
 const form=k=="daily"?`<input id="t-daily" type="date">`:k=="ce"?`<input id="t-ce" value="امتحان الفصل ${L.length+1}" placeholder="اسم الفصل أو الامتحان"><input id="d-ce" type="date"><input id="m-ce" type="number" value="10" style="max-width:80px" title="الدرجة العظمى">`:`<input id="t-${k}" type="month">`;
@@ -752,10 +752,40 @@ function excelCellXml(addr,value){if(value===null||value===undefined||value===""
 function excelSheetXml(rows){var body=(rows||[]).map(function(row,i){var cells=(row||[]).map(function(v,j){return excelCellXml(excelColName(j+1)+(i+1),v)}).join("");return '<row r="'+(i+1)+'">'+cells+'</row>'}).join("");return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'+body+'</sheetData></worksheet>'}
 function excelCrc32(bytes){var c=4294967295;for(var i=0;i<bytes.length;i++){c^=bytes[i];for(var j=0;j<8;j++)c=(c>>>1)^((c&1)?3988292384:0)}return (c^4294967295)>>>0}
 function excelZip(files){var enc=new TextEncoder(),locals=[],centrals=[],offset=0,centralSize=0;files.forEach(function(file){var name=enc.encode(file[0]),data=enc.encode(file[1]),crc=excelCrc32(data),lh=new Uint8Array(30+name.length),ld=new DataView(lh.buffer);ld.setUint32(0,67324752,true);ld.setUint16(4,20,true);ld.setUint16(6,2048,true);ld.setUint16(8,0,true);ld.setUint16(10,0,true);ld.setUint16(12,33,true);ld.setUint32(14,crc,true);ld.setUint32(18,data.length,true);ld.setUint32(22,data.length,true);ld.setUint16(26,name.length,true);ld.setUint16(28,0,true);lh.set(name,30);locals.push(lh,data);var ch=new Uint8Array(46+name.length),cd=new DataView(ch.buffer);cd.setUint32(0,33639248,true);cd.setUint16(4,20,true);cd.setUint16(6,20,true);cd.setUint16(8,2048,true);cd.setUint16(10,0,true);cd.setUint16(12,0,true);cd.setUint16(14,33,true);cd.setUint32(16,crc,true);cd.setUint32(20,data.length,true);cd.setUint32(24,data.length,true);cd.setUint16(28,name.length,true);cd.setUint16(30,0,true);cd.setUint16(32,0,true);cd.setUint16(34,0,true);cd.setUint16(36,0,true);cd.setUint32(38,0,true);cd.setUint32(42,offset,true);ch.set(name,46);centrals.push(ch);centralSize+=ch.length;offset+=lh.length+data.length});var end=new Uint8Array(22),ed=new DataView(end.buffer);ed.setUint32(0,101010256,true);ed.setUint16(4,0,true);ed.setUint16(6,0,true);ed.setUint16(8,files.length,true);ed.setUint16(10,files.length,true);ed.setUint32(12,centralSize,true);ed.setUint32(16,offset,true);ed.setUint16(20,0,true);var total=offset+centralSize+end.length,out=new Uint8Array(total),p=0;locals.forEach(function(x){out.set(x,p);p+=x.length});centrals.forEach(function(x){out.set(x,p);p+=x.length});out.set(end,p);return new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})}
-function buildStudentExcelWorkbook(data,label){var used={},sheets=[],roster=Array.isArray(data.st)?data.st:[],all=Array.isArray(data.sh)?data.sh:[],daily=all.filter(function(x){return x&&x.kind==="daily"}),modeCount={practical:0,theory:0,both:0};daily.forEach(function(x){var m=x.mode||"both";if(m==="practical"||m==="theory"||m==="both")modeCount[m]++});var info=data.info||{},meta=[["نسخة بيانات تطبيق متابعة الطالبات",label||"نسخة Excel"],["المدرسة",info.school||""],["اسم المدرس",info.teacher||""],["المادة",info.subject||""],["الصف والشعبة",info.cls||""],["السنة الدراسية",info.year||""],["عدد الطالبات",roster.length],["مجموع السجلات",all.length],["المحاضرات الكلية",daily.length],["المحاضرات العملية",modeCount.practical],["المحاضرات النظرية",modeCount.theory],["المحاضرات المشتركة",modeCount.both],["ملاحظة","هذا ملف Excel للعرض والفحص، وليس ملف استرجاع. احتفظي أيضاً بالنسخة الكاملة JSON."]];sheets.push({name:excelSheetName("ملخص",used),rows:meta});var stuRows=[["ت","اسم الطالبة"]];roster.forEach(function(n,i){stuRows.push([i+1,n])});sheets.push({name:excelSheetName("الطالبات",used),rows:stuRows});var lectureRows=[["ت","عنوان المحاضرة","النوع","التاريخ","المأخوذ عملياً","الخطة العملية","المأخوذ نظرياً","الخطة النظرية","الملاحظات","حضور","غياب","إجازة"]];daily.forEach(function(x,i){var at=x.att||{},abs=0,exc=0;roster.forEach(function(_,j){if(at[j]==="a")abs++;else if(at[j]==="e")exc++});var m=x.mode||"both",ml=m==="practical"?"عملية":m==="theory"?"نظرية":"عملية ونظرية";lectureRows.push([i+1,x.title||x.date||("محاضرة "+(i+1)),ml,x.date||"",x.taken||"",x.plan||"",x.theoryTaken||"",x.theoryPlan||"",x.snotes||x.notes||"",Math.max(0,roster.length-abs-exc),abs,exc])});sheets.push({name:excelSheetName("المحاضرات",used),rows:lectureRows});all.forEach(function(sh,idx){var cols=Array.isArray(sh.cols)?sh.cols:[],kind=sh.kind==="daily"?"محاضرة":String(sh.kind||"سجل"),rows=[["نوع السجل",kind],["العنوان",sh.title||""],["التاريخ",sh.date||sh.mo||""],["تصنيف المحاضرة",sh.kind==="daily"?(sh.mode==="practical"?"عملية":sh.mode==="theory"?"نظرية":"عملية ونظرية"):""],[],["ت","اسم الطالبة"]];if(sh.kind==="daily")rows[5].push("الحضور");cols.forEach(function(c){rows[5].push(String(c[0]||"فقرة")+(c[1]?" (من "+c[1]+")":""))});roster.forEach(function(n,i){var vals=sh.v&&sh.v[i]||[],row=[i+1,n];if(sh.kind==="daily"){var st=(sh.att||{})[i];row.push(st==="a"?"غائبة":st==="e"?"مجازة":"حاضرة")}cols.forEach(function(_,j){row.push(Array.isArray(vals)?(vals[j]===undefined?"":vals[j]):"")});rows.push(row)});if(!roster.length)rows.push(["لا توجد أسماء طالبات"]);sheets.push({name:excelSheetName("سجل "+(idx+1),used),rows:rows})});var book=data.gradeBook;if(book&&Array.isArray(book.secs))book.secs.forEach(function(sec,i){var cols=Array.isArray(sec.cols)?sec.cols:[],rows=[["القسم",sec.name||("قسم "+(i+1))],["الدرجة المستهدفة",sec.target||""],[],["ت","اسم الطالبة","منتسبة"].concat(cols.map(function(c){return String(c.t||"عمود")+(c.p?" ("+c.p+")":"")+" — "+(c.ty||"")}))];(sec.stu||[]).forEach(function(s,j){var row=[j+1,s.n||"",s.x?"نعم":""];cols.forEach(function(c){row.push(s.v&&c.id&&s.v[c.id]!==undefined?s.v[c.id]:"")});rows.push(row)});sheets.push({name:excelSheetName("تقييم تفصيلي "+(i+1),used),rows:rows})});var otherRows=[["نوع البيانات","رقم","المحتوى"]];["lab","par","weak","trash","legacyImports","pdfResults","archives"].forEach(function(k){var arr=data[k];if(Array.isArray(arr))arr.forEach(function(v,i){var raw;try{raw=JSON.stringify(v)}catch(e){raw=String(v)}otherRows.push([k,i+1,String(raw||"").slice(0,30000)])})});if(otherRows.length>1)sheets.push({name:excelSheetName("بيانات أخرى",used),rows:otherRows});var files=[["[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+sheets.map(function(_,i){return '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'}).join("")+'</Types>'],["_rels/.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],["xl/workbook.xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheets.map(function(s,i){return '<sheet name="'+excelXmlEscape(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>'}).join("")+'</sheets></workbook>'],["xl/_rels/workbook.xml.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map(function(_,i){return '<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>'}).join("")+'</Relationships>']];sheets.forEach(function(s,i){files.push(["xl/worksheets/sheet"+(i+1)+".xml",excelSheetXml(s.rows)])});return excelZip(files)}
-async function deliverStudentExcel(filename,state,label){try{var blob=buildStudentExcelWorkbook(state,label);if(window.AndroidDownloads&&typeof window.AndroidDownloads.saveFile==="function"){var bytes=new Uint8Array(await blob.arrayBuffer()),parts=[];for(var i=0;i<bytes.length;i+=0x8000)parts.push(String.fromCharCode.apply(null,bytes.subarray(i,Math.min(i+0x8000,bytes.length))));var result=window.AndroidDownloads.saveFile(filename,blob.type,btoa(parts.join("")));if(typeof result==="string"&&result.indexOf("content://")===0){toast("تم حفظ ملف Excel داخل مجلد التنزيلات ✓");return true}toast("تعذر حفظ الملف: "+String(result||"لم يؤكد أندرويد الحفظ"));return false}var file=new File([blob],filename,{type:blob.type});if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({title:"نسخة Excel احتياطية",files:[file]});toast("اختاري حفظ الملف في ذاكرة الجهاز من قائمة المشاركة.");return true}catch(e){if(e&&e.name==="AbortError"){toast("تم إلغاء مشاركة الملف.");return false}}}if(!downloadBlob(filename,blob)){toast("تعذر بدء تنزيل ملف Excel على هذا الجهاز.");return false}toast("تم إرسال طلب التنزيل. إذا لم يظهر الملف، افتحي التطبيق من المتصفح.");return true}catch(e){toast("تعذر إنشاء ملف Excel: "+(e&&e.message?e.message:"خطأ غير معروف"));return false}}
+function buildStudentExcelWorkbook(data,label){var used={},sheets=[],roster=Array.isArray(data.st)?data.st:[],all=Array.isArray(data.sh)?data.sh:[],daily=all.filter(function(x){return x&&x.kind==="daily"}),modeCount={practical:0,theory:0,both:0};daily.forEach(function(x){var m=x.mode||"both";if(m==="practical"||m==="theory"||m==="both")modeCount[m]++});var info=data.info||{},meta=[["نسخة بيانات تطبيق متابعة الطالبات",label||"نسخة Excel"],["المدرسة",info.school||""],["اسم المدرس",info.teacher||""],["المادة",info.subject||""],["الصف والشعبة",info.cls||""],["السنة الدراسية",info.year||""],["عدد الطالبات",roster.length],["مجموع السجلات",all.length],["المحاضرات الكلية",daily.length],["المحاضرات العملية",modeCount.practical],["المحاضرات النظرية",modeCount.theory],["المحاضرات المشتركة",modeCount.both],["ملاحظة","هذا ملف Excel للعرض والفحص، وليس ملف استرجاع. احتفظي أيضاً بالنسخة الكاملة JSON."]];sheets.push({name:excelSheetName("ملخص",used),rows:meta});var stuRows=[["ت","اسم الطالبة"]];roster.forEach(function(n,i){stuRows.push([i+1,n])});sheets.push({name:excelSheetName("الطالبات",used),rows:stuRows});var lectureRows=[["ت","عنوان المحاضرة","النوع","التاريخ","المأخوذ عملياً","الخطة العملية","المأخوذ نظرياً","الخطة النظرية","الملاحظات","حضور","غياب","إجازة"]];daily.forEach(function(x,i){var at=x.att||{},abs=0,exc=0;roster.forEach(function(_,j){if(at[j]==="a")abs++;else if(at[j]==="e")exc++});var m=x.mode||"both",ml=m==="practical"?"عملية":m==="theory"?"نظرية":"عملية ونظرية";lectureRows.push([i+1,x.title||x.date||("محاضرة "+(i+1)),ml,x.date||"",x.taken||"",x.plan||"",x.theoryTaken||"",x.theoryPlan||"",x.snotes||x.notes||"",Math.max(0,roster.length-abs-exc),abs,exc])});sheets.push({name:excelSheetName("المحاضرات",used),rows:lectureRows});all.forEach(function(sh,idx){var cols=Array.isArray(sh.cols)?sh.cols:[],kind=sh.kind==="daily"?"محاضرة":String(sh.kind||"سجل"),rows=[["نوع السجل",kind],["العنوان",sh.title||""],["التاريخ",sh.date||sh.mo||""],["تصنيف المحاضرة",sh.kind==="daily"?(sh.mode==="practical"?"عملية":sh.mode==="theory"?"نظرية":"عملية ونظرية"):""],[],["ت","اسم الطالبة"]];if(sh.kind==="daily")rows[5].push("الحضور");cols.forEach(function(c){rows[5].push(String(c[0]||"فقرة")+(c[1]?" (من "+c[1]+")":""))});roster.forEach(function(n,i){var vals=sh.v&&sh.v[i]||[],row=[i+1,n];if(sh.kind==="daily"){var st=(sh.att||{})[i];row.push(st==="a"?"غائبة":st==="e"?"مجازة":"حاضرة")}cols.forEach(function(_,j){row.push(Array.isArray(vals)?(vals[j]===undefined?"":vals[j]):"")});rows.push(row)});if(!roster.length)rows.push(["لا توجد أسماء طالبات"]);sheets.push({name:excelSheetName(sh.kind==="ex"?"تمرين "+(sh.num||idx+1)+" "+(sh.title||""):"سجل "+(idx+1),used),rows:rows})});var book=data.gradeBook;if(book&&Array.isArray(book.secs))book.secs.forEach(function(sec,i){var cols=Array.isArray(sec.cols)?sec.cols:[],rows=[["القسم",sec.name||("قسم "+(i+1))],["الدرجة المستهدفة",sec.target||""],[],["ت","اسم الطالبة","منتسبة"].concat(cols.map(function(c){return String(c.t||"عمود")+(c.p?" ("+c.p+")":"")+" — "+(c.ty||"")}))];(sec.stu||[]).forEach(function(s,j){var row=[j+1,s.n||"",s.x?"نعم":""];cols.forEach(function(c){row.push(s.v&&c.id&&s.v[c.id]!==undefined?s.v[c.id]:"")});rows.push(row)});sheets.push({name:excelSheetName("تقييم تفصيلي "+(i+1),used),rows:rows})});var otherRows=[["نوع البيانات","رقم","المحتوى"]];["lab","par","weak","trash","legacyImports","pdfResults","archives"].forEach(function(k){var arr=data[k];if(Array.isArray(arr))arr.forEach(function(v,i){var raw;try{raw=JSON.stringify(v)}catch(e){raw=String(v)}otherRows.push([k,i+1,String(raw||"").slice(0,30000)])})});if(otherRows.length>1)sheets.push({name:excelSheetName("بيانات أخرى",used),rows:otherRows});var files=[["[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+sheets.map(function(_,i){return '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'}).join("")+'</Types>'],["_rels/.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],["xl/workbook.xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheets.map(function(s,i){return '<sheet name="'+excelXmlEscape(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>'}).join("")+'</sheets></workbook>'],["xl/_rels/workbook.xml.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map(function(_,i){return '<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>'}).join("")+'</Relationships>']];sheets.forEach(function(s,i){files.push(["xl/worksheets/sheet"+(i+1)+".xml",excelSheetXml(s.rows)])});return excelZip(files)}
+async function deliverStudentExcel(filename,state,label){
+ try{return await deliverDownloadFile(filename,buildStudentExcelWorkbook(state,label))}
+ catch(e){toast("تعذر إنشاء ملف Excel: "+(e&&e.message?e.message:"خطأ غير معروف"));return false}
+}
+
 async function downloadSnapExcel(at){var x=snaps().find(function(a){return a.at==at});if(!x)return toast("النسخة الاحتياطية غير موجودة");try{var state=JSON.parse(x.d||"{}");if(!Array.isArray(state.st)||!Array.isArray(state.sh))return toast("تعذر قراءة بيانات هذه النسخة");var day=new Date(x.at).toISOString().slice(0,10);return deliverStudentExcel("نسخة-"+day+"-"+String(x.label||"احتياطية").replace(/[\\/:*?"<>|]/g,"-")+".xlsx",state,x.label||"نسخة محفوظة")}catch(e){toast("تعذر قراءة النسخة الاحتياطية");return false}}
-async function downloadCurrentExcel(){mergeGradeBookFromStorage();return deliverStudentExcel("بيانات-الطالبات-"+new Date().toISOString().slice(0,10)+".xlsx",S,"البيانات الحالية")}
+async function persistBeforeExport(){
+ if(RO)return true;
+ S.savedAt=Date.now();
+ try{
+  storeMainState(S);
+  const ok=await sfLocalBackupQueue;
+  if(!ok)toast("حُفظت البيانات الأساسية، لكن نسخة الاسترداد الإضافية لم تؤكد الحفظ.");
+  return !!ok;
+ }catch(e){toast("تعذر تأكيد نسخة الاسترداد؛ لم أغيّر أو أحذف السجلات.");return false}
+}
+async function downloadCurrentExcel(){
+ mergeGradeBookFromStorage();
+ await persistBeforeExport();
+ return deliverStudentExcel("بيانات-الطالبات-"+new Date().toISOString().slice(0,10)+".xlsx",S,"كل بيانات التطبيق");
+}
+async function downloadAllExercisesExcel(){
+ mergeGradeBookFromStorage();
+ await persistBeforeExport();
+ const exerciseSheets=(S.sh||[]).filter(x=>x&&x.kind==="ex").slice().sort((a,b)=>(Number(a.num)||0)-(Number(b.num)||0));
+ const practicalLessons=(S.sh||[]).filter(x=>x&&x.kind==="daily"&&(x.mode==="practical"||x.mode==="both"));
+ const exerciseSections=(S.gradeBook&&Array.isArray(S.gradeBook.secs)?S.gradeBook.secs:[]).filter(sec=>
+  /تمرين|تمارين|بطاقة\s*العمل|exercise/i.test(String(sec.name||"")+" "+(sec.cols||[]).map(c=>c.t||"").join(" "))
+ );
+ if(!exerciseSheets.length&&!exerciseSections.length){toast("ماكو سجلات تمارين محفوظة للتصدير.");return false}
+ const exportState=Object.assign({},S,{sh:exerciseSheets.concat(practicalLessons),gradeBook:Object.assign({},S.gradeBook||{},{secs:exerciseSections})});
+ return deliverStudentExcel("كل-التمارين-"+new Date().toISOString().slice(0,10)+".xlsx",exportState,"كل التمارين وبطاقات العمل");
+}
 
 function useSnap(at){const x=snaps().find(a=>a.at==at);if(!x)return;snap("قبل الاسترجاع");S=mig(JSON.parse(x.d));save();go("st");toast("تم الاسترجاع من النسخة")}
 function stPage(){const sn=snaps().reverse();return `<h2>الطالبات والحفظ والنسخ</h2><p class="sub">الدرجات تنحفظ تلقائياً على هذا الجهاز والمتصفح. خذي نسخة احتياطية قبل تغيير الجهاز أو المتصفح. الاستيراد يتعرف تلقائياً على النسخة القديمة ويحوّل درجاتها إلى صفحات الدرجات والنتائج هنا.</p>
@@ -982,23 +1012,59 @@ addEventListener("pagehide",()=>{if(RO)return;try{mergeGradeBookFromStorage();st
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&!RO){try{mergeGradeBookFromStorage();storeMainState(S)}catch(e){}}});
 const exBtns=sel=>`<div class="nopr add"><button class="btn2" onclick="exportDoc('${sel}')">⬇ ملف للطباعة</button><button class="btn2" onclick="exportCSV('${sel}')">📊 تصدير Excel / CSV</button><button class="btn2" onclick="window.print()">🖨 طباعة</button></div>`;
 function csvQuote(v){const x=String(v??"").replace(/\r?\n/g," ");return /[",\n\r]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}
-function downloadBlob(filename, blob){try{const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);return true}catch(e){return false}}
+let sfDownloadItems=[];
+function renderDownloadPanel(){
+ let panel=document.getElementById("sf-download-panel");
+ if(!sfDownloadItems.length){if(panel)panel.remove();return}
+ if(!panel){
+  panel=document.createElement("div");panel.id="sf-download-panel";
+  panel.style.cssText="position:fixed;z-index:1000;left:10px;right:10px;bottom:calc(76px + env(safe-area-inset-bottom,0px));max-height:45vh;overflow:auto;padding:12px;border:1px solid var(--bd);border-radius:14px;background:var(--card);color:var(--tx);box-shadow:0 4px 20px #0004";
+  document.body.appendChild(panel);
+ }
+ panel.replaceChildren();
+ const head=document.createElement("div");head.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px";
+ const title=document.createElement("b");title.textContent="الملفات جاهزة للحفظ";
+ const close=document.createElement("button");close.type="button";close.textContent="إخفاء";close.style.cssText="padding:5px 10px";
+ close.onclick=()=>panel.remove();head.append(title,close);panel.appendChild(head);
+ sfDownloadItems.forEach(item=>{
+  const row=document.createElement("div");row.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--bd)";
+  const name=document.createElement("span");name.textContent=item.filename;name.style.cssText="flex:1;min-width:140px;font-size:13px;overflow-wrap:anywhere";
+  const link=document.createElement("a");link.href=item.url;link.download=item.filename;link.textContent="تنزيل الملف";link.style.cssText="display:inline-block;padding:8px 12px;border-radius:8px;background:var(--pr);color:#fff;text-decoration:none;font-weight:700";
+  link.addEventListener("click",()=>{setTimeout(()=>{try{URL.revokeObjectURL(item.url)}catch(e){}},60000);toast("أُرسل طلب التنزيل. افحصي إشعار التنزيلات أو مجلد Downloads.")});
+  const share=document.createElement("button");share.type="button";share.textContent="مشاركة / حفظ";
+  share.onclick=()=>{
+   try{
+    const file=new File([item.blob],item.filename,{type:item.blob.type||"application/octet-stream"});
+    if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+     navigator.share({title:item.filename,files:[file]}).then(()=>toast("اكتملت المشاركة. اختاري مكان حفظ الملف.")).catch(e=>{if(e&&e.name!=="AbortError")toast("تعذرت المشاركة؛ استخدمي زر تنزيل الملف.")});
+    }else toast("المشاركة غير متاحة؛ استخدمي زر تنزيل الملف.");
+   }catch(e){toast("المشاركة غير متاحة؛ استخدمي زر تنزيل الملف.")}
+  };
+  row.append(name,link,share);panel.appendChild(row);
+ });
+}
+function showDownloadFile(filename,blob){
+ const url=URL.createObjectURL(blob);
+ sfDownloadItems.unshift({filename,blob,url});
+ while(sfDownloadItems.length>4){const old=sfDownloadItems.pop();try{URL.revokeObjectURL(old.url)}catch(e){}}
+ renderDownloadPanel();
+ const panel=document.getElementById("sf-download-panel");
+ if(panel)panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+ toast("الملف جاهز. اضغطي «تنزيل الملف» في اللوحة الظاهرة أسفل الشاشة.");
+ return true;
+}
 async function deliverDownloadFile(filename,blob){
  try{
   if(window.AndroidDownloads&&typeof window.AndroidDownloads.saveFile==="function"){
-   const bytes=new Uint8Array(await blob.arrayBuffer()),parts=[];
-   for(let i=0;i<bytes.length;i+=0x8000)parts.push(String.fromCharCode.apply(null,bytes.subarray(i,Math.min(i+0x8000,bytes.length))));
-   const result=window.AndroidDownloads.saveFile(filename,blob.type||"application/octet-stream",btoa(parts.join("")));
-   if(typeof result==="string"&&result.indexOf("content://")===0){toast("أكد أندرويد حفظ الملف داخل التنزيلات ✓");return true}
-   toast("لم يؤكد أندرويد حفظ الملف: "+String(result||"لا يوجد مسار حفظ"));return false;
+   try{
+    const bytes=new Uint8Array(await blob.arrayBuffer()),parts=[];
+    for(let i=0;i<bytes.length;i+=0x8000)parts.push(String.fromCharCode.apply(null,bytes.subarray(i,Math.min(i+0x8000,bytes.length))));
+    let result=window.AndroidDownloads.saveFile(filename,blob.type||"application/octet-stream",btoa(parts.join("")));
+    if(result&&typeof result.then==="function")result=await result;
+    if((typeof result==="string"&&result.indexOf("content://")===0)||result===true){toast("أكد أندرويد حفظ الملف ✓");return true}
+   }catch(e){}
   }
-  const file=new File([blob],filename,{type:blob.type||"application/octet-stream"});
-  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
-   try{await navigator.share({title:filename,files:[file]});toast("اختاري «حفظ» أو «التنزيلات» من قائمة المشاركة لإكمال الحفظ.");return true}
-   catch(e){if(e&&e.name==="AbortError"){toast("أُلغيت عملية حفظ الملف.");return false}toast("تعذرت المشاركة: "+(e&&e.message?e.message:"خطأ غير معروف"));return false}
-  }
-  toast("هذا المتصفح لا يتيح حفظ الملف مباشرة أو مشاركته. افتحي التطبيق من Chrome وجربي مرة أخرى.");
-  return false;
+  return showDownloadFile(filename,blob);
  }catch(e){toast("تعذر تجهيز الملف: "+(e&&e.message?e.message:"خطأ غير معروف"));return false}
 }
 function printDetailedGradeFrame(frame){
@@ -1113,26 +1179,34 @@ return `<h3 style="margin:16px 0 4px">ملخص الغياب والمجاز</h3><
 const MX={w:["النظري",40],o:["الشفوي",40],e:["التمارين",40],d:["اليومي",4]};
 const gx=(x,i)=>{const r=x.v[i],v=r&&r[0];return v===""||v==null?null:+v};
 function syncMonth(mo){
- if(!mo)return;
+ if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(String(mo||"")))return;
  const X=S.sh.filter(x=>x.kind==="mex"&&x.mo===mo);
+ const T=t=>X.filter(x=>x.t===t);
  let daily=S.sh.find(x=>x.kind==="dm"&&x.mo===mo);
- const lessons=S.sh.filter(x=>x.kind==="daily"&&String(x.title||"").slice(0,7)===mo);
+ const lessons=S.sh.filter(x=>x.kind==="daily"&&String(x.date||x.title||"").slice(0,7)===mo);
  const exercises=S.sh.filter(x=>x.kind==="ex"&&String(x.date||"").slice(0,7)===mo);
  if(!X.length&&!daily&&!lessons.length&&!exercises.length)return;
- let m=S.sh.find(x=>x.kind==="month"&&x.mo===mo);if(!m){m=mk("month","شهر "+mo,0);m.mo=mo;S.sh.push(m)}
- const T=t=>X.filter(x=>x.t===t),put=(L,j,r,i)=>{if(!L.length)return;const a=L.map(x=>[gx(x,i),maxOf(x)]).filter(z=>z[0]!=null);r[j]=a.length?r1(a.reduce((s,b)=>s+b[0]/b[1],0)/a.length*m.cols[j][1]):""};
+ let m=S.sh.find(x=>x.kind==="month"&&x.mo===mo);
+ if(!m){m=mk("month","شهر "+mo,0);m.mo=mo;S.sh.push(m)}
+ const put=(records,j,row,i)=>{
+  if(!records.length)return;
+  const values=records.map(x=>[gx(x,i),maxOf(x)]).filter(x=>x[0]!=null&&x[1]>0);
+  row[j]=values.length?r1(values.reduce((sum,x)=>sum+x[0]/x[1],0)/values.length*m.cols[j][1]):"";
+ };
  S.st.forEach((_,i)=>{
-  const r=m.v[i]=m.v[i]||m.cols.map(()=>"");
-  put(T("w"),0,r,i);put(T("e"),2,r,i);put(T("o"),3,r,i);
+  const row=m.v[i]=m.v[i]||m.cols.map(()=>"");
+  put(T("w"),0,row,i);
+  put(T("e"),2,row,i);
+  put(T("o"),3,row,i);
   if(!T("e").length&&exercises.length){
-   const vals=exercises.map(x=>tot(x,i)).filter(x=>x!=null);
-   if(vals.length)r[2]=Math.min(m.cols[2][1],r1(vals.reduce((a,b)=>a+b,0)/vals.length));
+   const values=exercises.map(x=>tot(x,i)).filter(x=>x!=null);
+   if(values.length)row[2]=Math.min(m.cols[2][1],r1(values.reduce((a,b)=>a+b,0)/values.length));
   }
-  if(daily&&!T("d").length){const value=tot(daily,i);if(value!==null)r[1]=Math.max(0,Math.min(m.cols[1][1],value))}
  });
- if(lessons.length&&!daily){daily=mk("dm","شهر "+mo,0);daily.mo=mo;S.sh.push(daily)}
- if(daily&&!T("d").length)pullDM(daily.id,1);
- if(T("d").length)pullDM(daily?daily.id:(()=>{const d=mk("dm","شهر "+mo,0);d.mo=mo;S.sh.push(d);return d.id})(),1);
+ if(!daily&&(lessons.length||T("d").length)){
+  daily=mk("dm","شهر "+mo,0);daily.mo=mo;S.sh.push(daily);
+ }
+ if(daily)pullDM(daily.id,1);
  save();
 }
 function addMex(){const date=$("#d-mex").value,t=mexT,mx=+$("#m-mex").value||MX[t][1];if(!date)return toast("اختاري تاريخ الامتحان");const mo=date.slice(0,7),sh=mk("mex",MX[t][0]+" — شهر "+mo,0);sh.cols=[["الدرجة",mx]];sh.mo=mo;sh.t=t;sh.date=date;S.sh.push(sh);save();go("mex",sh.id);toast("تمت الإضافة والحفظ ✓ — الشهر يُحدد تلقائياً من التاريخ")}
@@ -1418,9 +1492,49 @@ function importLegacyGrades(A){
 }
 function legacyBreakdownHtml(sh){if(!sh.legacyBreakdown)return"";const blocks=sh.legacyBreakdown.map(sec=>`<details><summary>${esc(sec.name)} · من ${sec.target||"—"}</summary><div class="wrap"><table><tr><th>الطالبة</th>${sec.cols.map(c=>`<th>${esc(c.name)}<br>(${c.max||"—"})</th>`).join("")}<th>المجموع</th><th>الانتساب</th></tr>${sec.rows.map(r=>`<tr><td class="nm">${esc(r.name)}</td>${r.values.map((v,j)=>`<td>${v===""?"":esc(v)}</td>`).join("")}<td>${r.total==null?"":r.total}</td><td>${r.exempt?"نعم":"—"}</td></tr>`).join("")}</table></div></details>`).join("");const finalRows=Object.entries(sh.legacyFinalScores||{}).map(([i,v])=>`<tr><td>${+i+1}</td><td class="nm">${esc(S.st[+i]||"")}</td><td>${v}</td></tr>`).join("");return `<div class="lec"><b>تفاصيل الدرجات الأصلية بعد التحويل</b><p class="sub">هذه الجداول للرجوع إلى القيم القديمة كما كانت، ولا تدخل مرة ثانية في حساب الدرجة الشهرية.</p>${blocks}${finalRows?`<details><summary>النتيجة النهائية في البرنامج السابق (من 100)</summary><div class="wrap"><table><tr><th>ت</th><th>الطالبة</th><th>النتيجة القديمة</th></tr>${finalRows}</table></div></details>`:""}</div>`}
 
-async function backup(){mergeGradeBookFromStorage();toast("جاري تجهيز النسخة الكاملة…");const A={};for(const a of S.archives){const js=await getArchive(a.id);if(js)A[a.id]=js}
-if(!RO){S.lastBackup=Date.now();save()}if(!downloadBlob("نسخة-كاملة-"+new Date().toISOString().slice(0,10)+".json",new Blob([JSON.stringify({full:1,current:S,archives:A})],{type:"application/json;charset=utf-8"})))toast("تعذر التنزيل")}
-function restore(f){if(!f||RO)return;f.text().then(async t=>{try{const o=JSON.parse(t);if(o&&Array.isArray(o.secs)){if(!confirm("سيتم دمج درجات البرنامج السابق في صفحات التقييم اليومي والدرجة الشهرية. لن تُستبدل الصفحات الحالية. متابعة؟"))return;importLegacyGrades(o);return}const cur=o.full?o.current:o;if(!cur.st||!cur.sh)throw 0;if(!confirm("هذا ملف نسخة التطبيق الرئيسي. استرجاعه سيستبدل بيانات السنة الحالية بعد حفظ نسخة تلقائية منها. متابعة؟"))return;snap("قبل الاسترجاع من ملف");if(o.full){for(const [id,js] of Object.entries(o.archives||{})){try{localStorage.setItem("mdt2_arch_"+id,js)}catch(e){}}}S=mig(cur);save();go("st");toast("تم استرجاع نسخة التطبيق الرئيسي ✓")}catch(e){toast(e&&e.message?e.message:"الملف غير صالح أو لا يحتوي بيانات قابلة للتحويل")}})}
+async function backup(){
+ mergeGradeBookFromStorage();toast("جارٍ تجهيز النسخة الكاملة…");
+ const A={};for(const a of S.archives||[]){const js=await getArchive(a.id);if(js)A[a.id]=js}
+ if(!RO){S.lastBackup=Date.now();await persistBeforeExport()}
+ const localRecovery=await sfReadLocalBackup().catch(()=>null);
+ const recoverySnapshots=[...(snaps()||[])];
+ [localRecovery&&localRecovery.best,localRecovery&&localRecovery.latest].filter(Boolean).forEach((entry,index)=>{
+  if(entry.data)recoverySnapshots.push({at:Number(entry.savedAt)||Date.now(),label:index?"نسخة استرداد حديثة":"أفضل نسخة استرداد",d:entry.data});
+ });
+ const unique=new Map();recoverySnapshots.filter(x=>x&&x.d).forEach(x=>unique.set(String(x.at)+"|"+String(x.label||""),x));
+ const payload={full:2,current:S,archives:A,snapshots:[...unique.values()].sort((a,b)=>(a.at||0)-(b.at||0)).slice(-12),exportedAt:Date.now()};
+ return deliverDownloadFile("نسخة-كاملة-"+new Date().toISOString().slice(0,10)+".json",new Blob([JSON.stringify(payload)],{type:"application/json;charset=utf-8"}));
+}
+
+function restore(f){
+ if(!f||RO)return;
+ f.text().then(async t=>{
+  try{
+   const o=JSON.parse(t);
+   if(o&&Array.isArray(o.secs)){
+    if(!confirm("سيتم دمج درجات البرنامج السابق في صفحات التقييم اليومي والدرجة الشهرية. لن تُستبدل الصفحات الحالية. متابعة؟"))return;
+    importLegacyGrades(o);return;
+   }
+   const cur=o.full?o.current:o;
+   if(!cur.st||!cur.sh)throw new Error("ملف النسخة لا يحتوي بيانات التطبيق المطلوبة");
+   if(!confirm("استرجاع النسخة سيستبدل بيانات السنة الحالية بعد حفظ نسخة من السجل الحالي. متابعة؟"))return;
+   snap("قبل الاسترجاع من ملف");
+   if(o.full){
+    for(const [id,js] of Object.entries(o.archives||{})){try{localStorage.setItem("mdt2_arch_"+id,js)}catch(e){}}
+    if(Array.isArray(o.snapshots)){
+     const merged=[...snaps(),...o.snapshots].filter(x=>x&&x.d);
+     const unique=new Map();merged.forEach(x=>unique.set(String(x.at)+"|"+String(x.label||""),x));
+     localStorage.setItem("mdt2_snaps",JSON.stringify([...unique.values()].sort((a,b)=>(a.at||0)-(b.at||0)).slice(-12)));
+    }
+   }
+   S=mig(cur);S.savedAt=Date.now();storeMainState(S);
+   const backed=await sfLocalBackupQueue.catch(()=>false);
+   go("st");setSv(backed?"ok":"local");
+   toast(backed?"تم استرجاع النسخة وحفظ نسخة استرداد ✓":"استُعيدت البيانات محلياً؛ تعذرت نسخة الاسترداد الإضافية.");
+  }catch(e){toast(e&&e.message?e.message:"الملف غير صالح أو لا يحتوي بيانات قابلة للتحويل")}
+ });
+}
+
 if(S._mig11){delete S._mig11;[...new Set(S.sh.filter(x=>x.kind=="mex"&&x.mo).map(x=>x.mo))].forEach(syncMonth)}
 render();autoSnap();setSv("ok");recoverLocalState();
 
