@@ -287,6 +287,15 @@ window.addEventListener("message",async ev=>{
   await deliverDownloadFile(filename,new Blob([d.content],{type:"text/csv;charset=utf-8"}));
   return;
  }
+ if(d.type==="student-followup:gradebook-xlsx"){
+  if(!Array.isArray(d.rows)||!d.rows.length||d.rows.length>10000)return toast("بيانات ملف الدرجات غير صالحة أو كبيرة جداً");
+  const rows=d.rows.map(row=>Array.isArray(row)?row.slice(0,100).map(v=>String(v??"").slice(0,30000)):[]);
+  if(!await persistBeforeExport())return;
+  const title=String(d.title||"درجات التقييم").slice(0,80);
+  const filename=String(d.filename||"درجات-التقييم.xlsx").replace(/[\\/:*?"<>|]/g,"").slice(0,100)||"درجات-التقييم.xlsx";
+  await deliverDownloadFile(filename,buildSinglePageExcelWorkbook(rows,title));
+  return;
+ }
  if(d.type==="student-followup:gradebook-print")printDetailedGradeFrame(frame);
 });
 
@@ -363,7 +372,7 @@ ${ex?`<label class="fld">اسم التمرين<input value="${esc(sh.title)}" on
 ${ce?`<label class="fld">اسم الامتحان / الفصل<input value="${esc(sh.title)}" onchange="sh_('${sh.id}').title=this.value;save();render()"></label><label class="fld">التاريخ<input type="date" value="${esc(sh.date||"")}" onchange="${k=="mex"?`setMexDate('${sh.id}',this.value)`:`sh_('${sh.id}').date=this.value;save();render()`}"></label><label class="fld">الدرجة العظمى<input type="number" value="${sh.cols[0][1]}" onchange="sh_('${sh.id}').cols[0][1]=+this.value||10;syncMonth(sh_('${sh.id}').mo);save();render()"></label>`:""}
 ${k=="mex"?`<label class="fld">نوع الامتحان<select onchange="setMexType('${sh.id}',this.value)">${Object.entries(MX).map(([t,v])=>`<option value="${t}" ${t==sh.t?"selected":""}>${v[0]}</option>`).join("")}</select></label>`:""}${dy?`<label class="fld">تاريخ المحاضرة<input type="date" value="${esc(sh.title)}" onchange="sh_('${sh.id}').title=this.value;save();render()"></label>`+sess(sh):""}${dy&&(dailyMode(sh)==="practical"||dailyMode(sh)==="both")?exercisePicker(sh):""}${k=="dm"||k=="month"?`<label class="fld">الشهر<input type="month" value="${esc(sh.mo)}" onchange="setMo('${sh.id}',this.value)"></label>`:""}${k=="dm"?'<p class="sub">تنسحب من حصص الشهر: الغياب يخصم من الحضور والمجاز ما يخصم، والسلوك والمشاركات والمستلزمات معدل درجاتها بالحصص، والامتحانات والواجبات وامتحانات نهاية الفصل (حسب تاريخها). وتكدرين تعدلين أي رقم يدوي.</p>':""}${k=="month"?`<p class="sub">المجموع الشهري = النظري (${sh.cols[0][1]}) + التقييم اليومي (${sh.cols[1][1]}) + معدل التمارين العملية والشفوي (${Math.max(sh.cols[2][1],sh.cols[3][1])} = ${maxOf(sh)}. أي (درجة التمارين + درجة الشفوي) ÷ 2، ثم تُجمع مع النظري واليومي. النجاح ${r1(maxOf(sh)*pass("month"))}.${S.sh.some(x=>x.kind=="mex"&&x.mo==sh.mo)?" درجات النظري والتمارين والشفوي تنزل تلقائياً من تبويب الامتحانات الشهرية، واليومي من التقييم اليومي الشهري.":""}${qi>=0?` الامتحان النظري: ${esc(S.cal.t[qi])||"—"} · الشفوي: ${esc(S.cal.o[qi])||"—"}`:""}</p>`:""}
 ${ex||dy?`<details><summary>تعديل فقرات التقييم ودرجاتها</summary><div style="padding:0 12px 10px"><p class="sub">سطر لكل فقرة بصيغة: الاسم|الدرجة</p><textarea id="ce" style="min-height:110px">${sh.cols.map(c=>c.join("|")).join("\n")}</textarea><button onclick="applyCols('${sh.id}')">تطبيق</button></div></details>`:""}
-<div class="tools">${k=="dm"&&!sh.legacyImport?`<button class="btn2" onclick="pullDM('${sh.id}')">⬇ سحب التقييم من الحصص</button>`:""}${k=="month"&&!sh.legacyImport?`<button class="btn2" onclick="pull('${sh.id}')">⬇ سحب التمارين</button>`:""}${k=="month"||k=="dm"?exBtns("main table"):""}<button class="btn3" onclick="clearSheet('${sh.id}')">تفريغ الدرجات</button><button class="btn3" onclick="del('${sh.id}')">حذف الصفحة</button></div>${dy?absBox(sh):""}${ex?labBox(sh):""}${k=="ce"||k=="mex"||k=="month"?missBox(sh):""}${k=="dm"?compNote(sh):""}${qbar(sh)}${dy?dailyEntry(sh)+`<details><summary>عرض الجدول الكامل والتعديل اليدوي</summary>${dtable(sh)}</details>`:table(sh)}${k=="dm"?`<details class="integrated-grades"><summary>التقييمات التفصيلية — الأقسام والأعمدة والدرجات</summary><p class="sub">أُضيف برنامج درجات التقييم اليومي داخل صفحة التقييم اليومي نفسها، مع أدوات الإدخال والنتائج والأعمدة والطباعة والنسخ الاحتياطي.</p><iframe title="التقييمات التفصيلية" src="./grades.html" loading="lazy" style="display:block;width:100%;height:1050px;border:1px solid var(--bd);border-radius:12px;background:var(--bg)"></iframe></details>`:""}${k=="month"?legacyBreakdownHtml(sh):""}`}
+<div class="tools">${k=="dm"&&!sh.legacyImport?`<button class="btn2" onclick="pullDM('${sh.id}')">⬇ سحب التقييم من الحصص</button>`:""}${k=="month"&&!sh.legacyImport?`<button class="btn2" onclick="pull('${sh.id}')">⬇ سحب التمارين</button>`:""}${k=="month"||k=="dm"?exBtns("main table"):""}<button class="btn3" onclick="clearSheet('${sh.id}')">تفريغ الدرجات</button><button class="btn3" onclick="del('${sh.id}')">حذف الصفحة</button></div>${dy?absBox(sh):""}${ex?labBox(sh):""}${k=="ce"||k=="mex"||k=="month"?missBox(sh):""}${k=="dm"?compNote(sh):""}${qbar(sh)}${dy?dailyEntry(sh)+`<details><summary>عرض الجدول الكامل والتعديل اليدوي</summary>${dtable(sh)}</details>`:table(sh)}${k=="dm"?`<details class="integrated-grades"><summary>التقييمات التفصيلية — الأقسام والأعمدة والدرجات</summary><p class="sub">أُضيف برنامج درجات التقييم اليومي داخل صفحة التقييم اليومي نفسها، مع أدوات الإدخال والنتائج والأعمدة والطباعة والنسخ الاحتياطي.</p><iframe title="التقييمات التفصيلية" src="./grades.html?v=21" loading="lazy" style="display:block;width:100%;height:1050px;border:1px solid var(--bd);border-radius:12px;background:var(--bg)"></iframe></details>`:""}${k=="month"?legacyBreakdownHtml(sh):""}`}
 
 const mexTabState={};
 function setMexSheetTab(id,tab){mexTabState[id]=tab;render()}
@@ -769,11 +778,14 @@ async function persistBeforeExport(){
  if(RO)return true;
  S.savedAt=Date.now();
  try{
-  storeMainState(S);
-  const ok=await sfLocalBackupQueue;
-  if(!ok)toast("حُفظت البيانات الأساسية، لكن نسخة الاسترداد الإضافية لم تؤكد الحفظ.");
-  return !!ok;
- }catch(e){toast("تعذر تأكيد نسخة الاسترداد؛ لم أغيّر أو أحذف السجلات.");return false}
+  const raw=storeMainState(S);
+  if(localStorage.getItem("mdt2")!==raw)throw new Error("لم يتأكد حفظ البيانات الأساسية");
+  try{
+   const ok=await sfLocalBackupQueue;
+   if(!ok)toast("حُفظت البيانات الأساسية على الجهاز، لكن نسخة الاسترداد الإضافية لم تتأكد.");
+  }catch(e){toast("حُفظت البيانات الأساسية على الجهاز، لكن تعذرت نسخة الاسترداد الإضافية.");}
+  return true;
+ }catch(e){toast("تعذر حفظ البيانات الأساسية؛ لم يتم تنزيل الملف.");return false}
 }
 function buildSinglePageExcelWorkbook(rows,sheetTitle){
  const name=excelSheetName(sheetTitle||"الصفحة الحالية",{});
